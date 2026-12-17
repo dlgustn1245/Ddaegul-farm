@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>구황작물 꾸미기</title>
+<link rel="icon" href="data:,">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #FAFAF8; color: #222; font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif; -webkit-tap-highlight-color: transparent; }
+h1, p { margin: 0; }
+h1 { font-size: 28px; line-height: 1.3; outline: none; }
+p { font-size: 16px; color: #555; }
+button, label, a { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+label { position: relative; cursor: pointer; }
+/* 라디오는 숨기되 키보드·스크린리더는 쓸 수 있게 */
+input { position: absolute; opacity: 0; pointer-events: none; }
+label:has(:focus-visible), a:focus-visible, button:focus-visible { outline: 3px solid #1B4FBF; outline-offset: 3px; }
+
+.screen { display: flex; flex-direction: column; gap: 14px; max-width: 430px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom)); }
+[hidden] { display: none !important; }
+.main { display: flex; align-items: center; justify-content: center; width: 100%; height: 56px; flex: none; margin-top: auto; background: #222; color: #fff; font-size: 18px; font-weight: 700; border: 0; border-radius: 12px; text-decoration: none; }
+
+.crop { flex: 1 1 150px; max-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #fff; border: 1.5px dashed #777; border-radius: 16px; font-size: 20px; font-weight: 700; }
+.crop:has(:checked) { border: 3px solid #222; }
+.crop svg { flex: 0 1 auto; min-height: 0; }
+.badge { position: absolute; top: 12px; right: 12px; padding: 2px 10px; background: #222; color: #fff; font-size: 13px; font-weight: 400; border-radius: 999px; visibility: hidden; }
+:checked ~ .badge { visibility: visible; }
+
+.bar { display: flex; align-items: center; justify-content: space-between; height: 44px; }
+.bar h1 { font-size: 20px; }
+.back { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: inherit; border: 1.5px solid #777; border-radius: 10px; }
+.back + h1 { margin-right: 44px; flex: 1; text-align: center; }
+.paper { flex: 1 1 200px; min-height: 200px; max-height: 340px; position: relative; background: #fff; border: 2px solid #222; border-radius: 12px; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; padding: 12px; object-fit: contain; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.row { display: flex; gap: 10px; }
+.tools { justify-content: space-between; }
+.tool { width: 60px; height: 56px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #fff; border: 1.5px solid #777; border-radius: 10px; font-size: 12px; }
+.tool:has(:checked) { background: #222; color: #fff; border-color: #222; }
+.group { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #555; }
+.color { flex: 0 1 44px; aspect-ratio: 1; border-radius: 50%; border: 1.5px solid #222; }
+.color:has(:checked) { outline: 3px solid #222; outline-offset: 3px; }
+.width { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: #fff; border: 1.5px solid #777; border-radius: 10px; }
+.width:has(:checked) { border: 3px solid #222; }
+.width span { border-radius: 50%; background: #222; }
+.color:has(:focus-visible), .width:has(:focus-visible) { outline: 3px solid #1B4FBF; outline-offset: 3px; }
+
+#sent { align-items: center; text-align: center; }
+.slot { width: 100%; height: 56px; margin-top: auto; } /* 보내는 중에도 버튼 자리를 비워 둬 화면이 튀지 않게 */
+#preview { width: 240px; height: 200px; margin-top: auto; padding: 20px; object-fit: contain; background: #fff; border: 1.5px dashed #777; border-radius: 16px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <path id="potato" fill="#F3EEE2" d="M40 85C35 45 80 25 120 32C165 38 185 70 172 105C160 138 110 148 75 138C52 131 43 112 40 85Z"/>
+    <path id="sweetpotato" fill="#EFE6EA" d="M10 66C40 24 110 14 160 32C195 44 222 56 232 64C215 82 185 102 140 108C90 114 40 100 10 66Z"/>
+  </defs>
+</svg>
+
+<form onsubmit="return false">
+
+<section class="screen" id="pick">
+  <div>
+    <h1 tabindex="-1">구황작물 꾸미기</h1>
+    <p id="pick-label">꾸밀 작물을 골라 주세요</p>
+  </div>
+  <label class="crop">
+    <input type="radio" name="crop" value="potato" aria-describedby="pick-label" checked>
+    <span class="badge" aria-hidden="true">선택됨</span>
+    <svg viewBox="0 0 200 160" width="170" height="136" stroke="#222" aria-hidden="true">
+      <use href="#potato" stroke-width="3"/>
+      <path d="M78 66h.01M132 58h.01M118 112h.01" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    감자
+  </label>
+  <label class="crop">
+    <input type="radio" name="crop" value="sweetpotato" aria-describedby="pick-label">
+    <span class="badge" aria-hidden="true">선택됨</span>
+    <svg viewBox="0 0 240 130" width="204" height="110" stroke="#222" aria-hidden="true">
+      <use href="#sweetpotato" stroke-width="3"/>
+      <path d="M70 52l14 4M150 78l14 3M112 40l10 5" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    고구마
+  </label>
+  <a class="main" href="#draw">꾸미기 시작</a>
+</section>
+
+<section class="screen" id="draw" hidden>
+  <div class="bar">
+    <a class="back" href="#" aria-label="뒤로">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <h1 tabindex="-1"><span id="crop-name"></span> 꾸미기</h1>
+  </div>
+  <div class="paper"><canvas id="paper" role="img" aria-label="그리는 곳"></canvas></div>
+  <div class="row tools" role="group" aria-label="도구">
+    <label class="tool"><input type="radio" name="tool" value="pen" checked>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>펜</label>
+    <label class="tool"><input type="radio" name="tool" value="eraser">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 19l-4-4 10-10 6 6-8 8zM8 19h12"/></svg>지우개</label>
+    <button type="button" class="tool" id="undo">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 010 10"/></svg>되돌리기</button>
+    <button type="button" class="tool" id="redo">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H10a5 5 0 000 10"/></svg>다시 실행</button>
+    <button type="button" class="tool" id="clear">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>초기화</button>
+  </div>
+  <div class="group" role="radiogroup" aria-labelledby="color-label">
+    <span id="color-label">색</span>
+    <div class="row">
+      <label class="color" style="background:#222222"><input type="radio" name="color" value="#222222" aria-label="검정" checked></label>
+      <label class="color" style="background:#FFFFFF"><input type="radio" name="color" value="#FFFFFF" aria-label="흰색"></label>
+      <label class="color" style="background:#E5484D"><input type="radio" name="color" value="#E5484D" aria-label="빨강"></label>
+      <label class="color" style="background:#F5C542"><input type="radio" name="color" value="#F5C542" aria-label="노랑"></label>
+      <label class="color" style="background:#3E9B4F"><input type="radio" name="color" value="#3E9B4F" aria-label="초록"></label>
+      <label class="color" style="background:#2F6FDE"><input type="radio" name="color" value="#2F6FDE" aria-label="파랑"></label>
+    </div>
+  </div>
+  <div class="group" role="radiogroup" aria-labelledby="width-label">
+    <span id="width-label">굵기</span>
+    <div class="row">
+      <label class="width"><input type="radio" name="width" value="3" aria-label="가늘게"><span style="width:6px;height:6px"></span></label>
+      <label class="width"><input type="radio" name="width" value="6" aria-label="보통" checked><span style="width:12px;height:12px"></span></label>
+      <label class="width"><input type="radio" name="width" value="10" aria-label="굵게"><span style="width:20px;height:20px"></span></label>
+    </div>
+  </div>
+  <button type="button" class="main" id="send">보내기</button>
+</section>
+
+<section class="screen" id="sent" hidden>
+  <img id="preview" alt="보낸 작물 미리보기">
+  <div role="status">
+    <h1 tabindex="-1" id="sent-title"></h1>
+    <p id="sent-text"></p>
+  </div>
+  <div class="slot">
+    <button type="button" class="main" id="retry" hidden>다시 보내기</button>
+    <a class="main" id="again" href="#" hidden>하나 더 꾸미기</a>
+  </div>
+</section>
+
+</form>
+
+<script>
+const $ = (selector) => document.querySelector(selector);
+const form = $('form');
+const NAME = { potato: '감자', sweetpotato: '고구마' };
+// 보낼 그림 크기 = VIEW의 폭·높이 × SCALE. server.js 의 SIZE 와 같아야 한다.
+const VIEW = { potato: [35, 26, 145, 120], sweetpotato: [5, 14, 232, 98] };
+const SCALE = 5;
+
+const paper = $('#paper').getContext('2d');
+const ink = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+let crop, shape;
+let strokes = []; // 그은 선들. null 은 초기화 (그래서 초기화도 되돌릴 수 있다)
+let undone = [];
+let stroke = null; // 지금 긋는 선
+let pointer = null;
+
+// 폭을 다시 넣으면 캔버스가 비워지고 설정도 초기화된다.
+function reset(ctx) {
+  const [x, y, w, h] = VIEW[crop];
+  ctx.canvas.width = w * SCALE;
+  ctx.canvas.height = h * SCALE;
+  ctx.setTransform(SCALE, 0, 0, SCALE, -x * SCALE, -y * SCALE);
+  ctx.lineCap = ctx.lineJoin = 'round';
+}
+
+function inkStroke({ erase, color, width, points }, from = 0) {
+  ink.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+  ink.strokeStyle = color;
+  ink.lineWidth = width;
+  ink.beginPath();
+  const [x, y] = points[Math.max(from - 1, 0)];
+  ink.moveTo(x, y);
+  ink.lineTo(x + .01, y); // 톡 찍기만 해도 점이 남게
+  for (const point of points.slice(from)) ink.lineTo(...point);
+  ink.stroke();
+}
+
+function paint() {
+  paper.clearRect(...VIEW[crop]);
+  paper.fillStyle = document.getElementById(crop).getAttribute('fill');
+  paper.fill(shape);
+  paper.drawImage(ink.canvas, ...VIEW[crop]);
+  paper.strokeStyle = '#222';
+  paper.lineWidth = 3;
+  paper.stroke(shape);
+}
+
+function redraw() {
+  reset(ink);
+  ink.clip(shape);
+  for (const s of strokes.slice(strokes.lastIndexOf(null) + 1)) inkStroke(s);
+  paint();
+  refresh();
+}
+
+// 실제로 남은 잉크로 판단해야 모양 밖에 긋거나 전부 지운 경우도 걸러진다. 100은 가장자리에 남는 흐린 픽셀을 무시하는 값.
+function isBlank() {
+  const { data } = ink.getImageData(0, 0, ink.canvas.width, ink.canvas.height);
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 100) return false;
+  return true;
+}
+
+function refresh() {
+  const blank = isBlank();
+  $('#undo').disabled = !strokes.length;
+  $('#redo').disabled = !undone.length;
+  $('#clear').disabled = $('#send').disabled = blank;
+}
+
+function newPaper() {
+  crop = form.crop.value;
+  shape = new Path2D(document.getElementById(crop).getAttribute('d'));
+  $('#crop-name').textContent = NAME[crop];
+  strokes = [];
+  undone = [];
+  reset(paper);
+  redraw();
+}
+
+// 캔버스는 칸 안에 비율을 지키며 들어가므로(object-fit) 남는 여백을 빼고 계산한다.
+function at(event) {
+  const { canvas } = paper;
+  const box = canvas.getBoundingClientRect();
+  const pad = parseFloat(getComputedStyle(canvas).paddingLeft);
+  const [x, y, w, h] = VIEW[crop];
+  const zoom = Math.min((box.width - pad * 2) / w, (box.height - pad * 2) / h);
+  return [
+    x + w / 2 + (event.clientX - box.left - box.width / 2) / zoom,
+    y + h / 2 + (event.clientY - box.top - box.height / 2) / zoom,
+  ];
+}
+
+paper.canvas.onpointerdown = (event) => {
+  if (stroke || event.button) return; // 두 번째 손가락은 무시
+  pointer = event.pointerId;
+  paper.canvas.setPointerCapture(pointer);
+  stroke = { erase: form.tool.value === 'eraser', color: form.color.value, width: Number(form.width.value), points: [at(event)] };
+  strokes.push(stroke);
+  undone = [];
+  inkStroke(stroke);
+  paint();
+};
+
+paper.canvas.onpointermove = (event) => {
+  if (!stroke || event.pointerId !== pointer) return;
+  const from = stroke.points.length;
+  const events = event.getCoalescedEvents?.() ?? [];
+  stroke.points.push(...(events.length ? events : [event]).map(at));
+  inkStroke(stroke, from);
+  paint();
+};
+
+paper.canvas.onpointerup = paper.canvas.onpointercancel = (event) => {
+  if (event.pointerId !== pointer) return;
+  stroke = pointer = null;
+  refresh();
+};
+
+$('#undo').onclick = () => { if (!stroke) { undone.push(strokes.pop()); redraw(); } };
+$('#redo').onclick = () => { if (!stroke) { strokes.push(undone.pop()); redraw(); } };
+$('#clear').onclick = () => { if (!stroke) { strokes.push(null); undone = []; redraw(); } };
+// 지우개를 쓰다가 색을 고르면 그리겠다는 뜻
+form.color.forEach((input) => { input.onclick = () => { form.tool.value = 'pen'; }; });
+
+function showSent(title, text, state) {
+  $('#sent-title').textContent = title;
+  $('#sent-text').textContent = text;
+  $('#retry').hidden = state !== 'failed';
+  $('#again').hidden = state !== 'done';
+}
+
+async function send() {
+  showSent('보내는 중…', '잠시만 기다려 주세요', 'sending');
+  $('#preview').src = paper.canvas.toDataURL();
+  location.hash = 'sent';
+  try {
+    const png = await new Promise((resolve) => paper.canvas.toBlob(resolve));
+    const res = await fetch(`/drawings?crop=${crop}`, { method: 'POST', body: png, signal: AbortSignal.timeout(15000) });
+    if (res.status === 429) return showSent('잠시만요!', '지금 보내는 사람이 많아요. 조금 뒤에 다시 보내 주세요', 'failed');
+    if (!res.ok) throw new Error(res.status);
+    showSent('전송 완료!', `큰 화면에서 내 ${NAME[crop]}를 찾아보세요`, 'done');
+    if (location.hash === '#sent') newPaper(); // 그사이 뒤로 가서 더 그리고 있으면 지우지 않는다
+  } catch {
+    showSent('전송하지 못했어요', '인터넷 연결을 확인하고 다시 보내 주세요', 'failed');
+  }
+}
+$('#send').onclick = $('#retry').onclick = send;
+
+// 화면 전환을 주소의 # 로 해서 폰의 뒤로 가기 버튼도 그대로 동작한다.
+function show() {
+  const id = location.hash.slice(1) || 'pick';
+  for (const screen of document.querySelectorAll('.screen')) screen.hidden = screen.id !== id;
+  if (id === 'draw' && form.crop.value !== crop) newPaper();
+  scrollTo(0, 0);
+  $(`#${id} h1`)?.focus();
+}
+onhashchange = show;
+// 새로고침하면 그림이 없으니 처음부터
+history.replaceState(null, '', location.pathname);
+</script>
+</body>
+</html>
