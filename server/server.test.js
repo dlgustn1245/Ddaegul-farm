@@ -3,10 +3,10 @@ import { mkdtemp, readdir, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 
 const dir = await mkdtemp(path.join(tmpdir(), 'ddaegul-'));
-Object.assign(process.env, { DATA_DIR: dir, ADMIN_KEY: 'test-key', HOST: '127.0.0.1', PORT: '0' });
+Object.assign(process.env, { DATA_DIR: dir, ADMIN_KEY: 'test-key', HOST: '127.0.0.1' });
 
 // 서버가 보는 것은 PNG 머리 부분뿐이라 나머지는 0으로 채운다.
 function png(width, height, bytes = 64) {
@@ -17,8 +17,15 @@ function png(width, height, bytes = 64) {
   return data;
 }
 
+// 중간에 실패해도 서버가 남아 테스트가 끝나지 않는 일이 없게
+const servers = [];
+after(() => servers.forEach((server) => { server.close(); server.closeAllConnections(); }));
+
 async function start(tag) {
+  // PORT=0 으로 두면 fetch 가 막는 포트(5060, 6000 등)가 걸릴 수 있다. 막힌 포트는 모두 10080 이하다.
+  process.env.PORT = 20000 + Math.floor(Math.random() * 20000);
   const { server } = await import(`./server.js?${tag}`);
+  servers.push(server);
   if (!server.listening) await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
   return {
