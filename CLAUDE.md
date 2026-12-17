@@ -21,6 +21,7 @@ node --test --test-name-pattern="퇴장" server/server.test.js   # 이름으로 
 ```
 
 - 환경 변수: `PORT`, `HOST`, `DATA_DIR`(그림 저장 위치, 기본 `server/data`), `ADMIN_KEY`(`npm start`가 `server/.env`에서 읽음. 없으면 삭제 기능이 꺼진다).
+- 배포는 OCI의 Ubuntu 서버에 `server/deploy.sh`로 한다. 순서는 파일 맨 위에 있고, 다시 실행하면 업데이트가 된다. 관리자 키는 서버의 `/etc/ddaegul-farm.env`에 따로 있다.
 - 유니티는 6000.7.0f1 에디터로 연다. 빌드 스크립트와 유니티 테스트는 아직 없다.
 
 ## 여러 파일을 함께 봐야 알 수 있는 것
@@ -52,7 +53,7 @@ node --test --test-name-pattern="퇴장" server/server.test.js   # 이름으로 
 - 아래쪽일수록 크게: `크기 = 0.27 - 0.175 × y`
 - 좌우 벽 x = ±9.44, 밭 y = -5.4 ~ 0.2
 - 런타임에 받은 그림은 밉맵을 켠 `Texture2D`로 읽는다. 원본보다 훨씬 작게 표시돼서 끄면 테두리가 거칠다.
-- `Crops` 아래 작물은 배치 예시다. QR은 `UI/QrPanel/QR`(RawImage)의 텍스처를 바꾼다.
+- `Crops` 아래 작물은 배치 예시다. QR 그림은 `Assets/Art/UI/Qr.png`(https://farm.lhsdev.info)이고, 주소가 바뀌면 farm-art 스킬의 `art.py`에 있는 `QR` 값을 바꿔 다시 만든다.
 
 ## 정해진 동작
 

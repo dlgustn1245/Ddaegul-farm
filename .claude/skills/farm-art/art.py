@@ -10,7 +10,7 @@ ART = Path(__file__).resolve().parents[3] / 'Assets/Art'
 FOLDER = {'Background': 'Background', 'Field': 'Background', 'Cloud_1': 'Background', 'Cloud_2': 'Background',
           'Shadow': 'Crops', 'DirtMound': 'Crops', 'DirtClod': 'Crops',
           'Sample_Potato_A': 'Crops/Sample', 'Sample_Potato_B': 'Crops/Sample', 'Sample_SweetPotato': 'Crops/Sample',
-          'TitleLogo': 'UI', 'QrPanel': 'UI', 'QrPlaceholder': 'UI', 'QrCaption': 'UI'}
+          'TitleLogo': 'UI', 'QrPanel': 'UI', 'Qr': 'UI', 'QrCaption': 'UI'}
 R=random.Random(7)  # 고정값이라 다시 실행해도 같은 그림이 나온다
 out={}
 def svg(name,w,h,vb,body): out[name]=(w,h,f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{vb}">{body}</svg>')
@@ -81,9 +81,14 @@ F="font-family=\"'Noto Sans KR'\""
 mini=lambda x,y,s,shape,fill,face,r:f'<g transform="translate({x} {y}) rotate({r}) scale({s})"><path d="{shape}" fill="{fill}" stroke="#222" stroke-width="7" stroke-linejoin="round"/><g {L} stroke="#222" stroke-width="7">{face}</g></g>'
 svg('TitleLogo',840,200,'0 0 420 100',
   mini(-18,2,.56,PO,'#F3EEE2','<path d="M86 76h.1M128 74h.1" stroke-width="13"/><path d="M98 100c5 6 14 6 20 0"/>',-6)
-  +f'<text x="92" y="67" {F} font-weight="900" font-size="44" letter-spacing="0" fill="#FFF9EA" stroke="#222" stroke-width="8" stroke-linejoin="round" paint-order="stroke">구황작물 꾸미기</text>')
+  +f'<text x="92" y="67" {F} font-weight="900" font-size="44" letter-spacing="0" fill="#FFF9EA" stroke="#222" stroke-width="8" stroke-linejoin="round" paint-order="stroke">데굴데굴 감자밭</text>')
 svg('QrPanel',440,440,'0 0 220 220','<rect x="1.5" y="1.5" width="217" height="217" rx="14" fill="#fff" stroke="#222" stroke-width="3"/>')
-svg('QrPlaceholder',376,376,'0 0 188 188',f'<rect width="188" height="188" fill="#EEEAE0"/><g fill="none" stroke="#222" stroke-width="9"><rect x="12" y="12" width="40" height="40"/><rect x="136" y="12" width="40" height="40"/><rect x="12" y="136" width="40" height="40"/></g><text x="94" y="111" text-anchor="middle" {F} font-weight="700" font-size="46" fill="#222">QR</text>')
+# https://farm.lhsdev.info 의 QR(버전 2, 복원 수준 M). 한 줄이 16진수 하나, 왼쪽 칸이 높은 비트다.
+# 주소가 바뀌면 npm 안의 qrcode-terminal/vendor/QRCode 로 다시 뽑아 바꾼다.
+QR = """1fd0c7f 1052841 175ce5d 174c95d 175d15d 1040c41 1fd557f 000be00 13f6297 02ace3e 1fdeac9 169216f 18d8161
+1035792 1ac0b5f 149902d 17f39f6 001a916 1fd1151 105ef11 17577f0 17514c3 174e99f 1048037 1fd1349""".split()
+svg('Qr',376,376,'0 0 376 376','<rect width="376" height="376" fill="#fff"/><path shape-rendering="crispEdges" d="'
+  +''.join(f'M{25+13*x} {25+13*y}h13v13h-13z' for y,row in enumerate(QR) for x in range(25) if int(row,16)>>(24-x)&1)+'"/>')
 svg('QrCaption',440,80,'0 0 220 40',f'<text x="110" y="29" text-anchor="middle" {F} font-weight="700" font-size="25" fill="#222">QR로 참여하기</text>')
 
 browser = next((p for p in map(Path, (
