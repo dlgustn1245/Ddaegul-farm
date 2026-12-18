@@ -594,6 +594,55 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8719215618263734211, guid: 704868679011a0f4ea879f52093c651a, type: 3}
   m_PrefabInstance: {fileID: 339221971}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &404822535
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 404822537}
+  - component: {fileID: 404822536}
+  m_Layer: 0
+  m_Name: FarmServer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &404822536
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 404822535}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b85f19b35ace324788a2e1b3f1a4993, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmServer
+  serverUrl: https://farm.lhsdev.info
+  interval: 1
+  potatoPrefab: {fileID: 2116140192060659271, guid: 704868679011a0f4ea879f52093c651a, type: 3}
+  sweetPotatoPrefab: {fileID: 1662583057791822367, guid: a0fb04b3a67e3a54d87c7d6b15c00404, type: 3}
+  cropParent: {fileID: 1843303544}
+--- !u!4 &404822537
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 404822535}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &727853440
 GameObject:
   m_ObjectHideFlags: 0
@@ -1700,5 +1749,6 @@ SceneRoots:
   - {fileID: 961739753}
   - {fileID: 203844589}
   - {fileID: 876424829}
+  - {fileID: 404822537}
   - {fileID: 1843303544}
   - {fileID: 1655498455}

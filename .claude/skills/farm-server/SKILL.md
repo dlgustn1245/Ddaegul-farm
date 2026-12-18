@@ -20,7 +20,7 @@ HOST=127.0.0.1 ADMIN_KEY=test DATA_DIR="$(mktemp -d)" node server/server.js
 ## 보내기·확인·삭제
 
 ```bash
-S=http://localhost:3000; A=Assets/Art/Crops/Sample
+S=http://localhost:3000; A=Assets/03_Resources/Crops/Sample
 curl -s --data-binary @$A/Sample_Potato_A.png     "$S/drawings?crop=potato"
 curl -s --data-binary @$A/Sample_SweetPotato.png  "$S/drawings?crop=sweetpotato"
 curl -s $S/drawings                                        # 화면에 있어야 할 목록
@@ -34,7 +34,7 @@ curl -s -X DELETE -H "x-admin-key: test" $S/drawings/<id>  # 성공하면 본문
 전송은 1분에 30장까지라 반복 전송으로는 31개를 만들 수 없다. 켜기 전에 폴더를 미리 채운다. 파일 이름은 `<숫자>-<potato|sweetpotato>.png`이고 숫자가 작을수록 오래된 그림이다.
 
 ```bash
-D="$(mktemp -d)"; for i in $(seq 1 30); do cp Assets/Art/Crops/Sample/Sample_Potato_B.png "$D/$i-potato.png"; done
+D="$(mktemp -d)"; for i in $(seq 1 30); do cp Assets/03_Resources/Crops/Sample/Sample_Potato_B.png "$D/$i-potato.png"; done
 HOST=127.0.0.1 ADMIN_KEY=test DATA_DIR="$D" node server/server.js
 ```
 

@@ -1,4 +1,4 @@
-"""유니티 화면 그림을 SVG로 그려 Assets/Art 에 PNG로 저장한다.
+"""유니티 화면 그림을 SVG로 그려 Assets/03_Resources 에 PNG로 저장한다.
 
 python art.py                 전부
 python art.py Cloud_1 Field   이름을 준 것만
@@ -6,7 +6,7 @@ python art.py Cloud_1 Field   이름을 준 것만
 import math, random, subprocess, sys, tempfile
 from pathlib import Path
 
-ART = Path(__file__).resolve().parents[3] / 'Assets/Art'
+ART = Path(__file__).resolve().parents[3] / 'Assets/03_Resources'
 FOLDER = {'Background': 'Background', 'Field': 'Background', 'Cloud_1': 'Background', 'Cloud_2': 'Background',
           'Shadow': 'Crops', 'DirtMound': 'Crops', 'DirtClod': 'Crops',
           'Sample_Potato_A': 'Crops/Sample', 'Sample_Potato_B': 'Crops/Sample', 'Sample_SweetPotato': 'Crops/Sample',

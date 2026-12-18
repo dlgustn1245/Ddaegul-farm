@@ -5,13 +5,13 @@ description: 유니티 화면에 쓰는 그림(하늘·밭·구름·흙더미·�
 
 # 화면 그림 고치기
 
-`Assets/Art`의 PNG는 전부 [art.py](art.py)의 SVG 코드에서 나온다. PNG를 직접 고치면 다음 실행 때 사라지므로 `art.py`를 고친 뒤 다시 만든다.
+`Assets/03_Resources`의 PNG는 전부 [art.py](art.py)의 SVG 코드에서 나온다. PNG를 직접 고치면 다음 실행 때 사라지므로 `art.py`를 고친 뒤 다시 만든다.
 
 ```bash
 python -X utf8 .claude/skills/farm-art/art.py Cloud_1 Field   # 고친 것만. 이름을 빼면 전부
 ```
 
-사용자가 `Assets/Art`의 파일을 직접 만든 그림으로 바꿨을 수 있다. 실행 전에 `git log --oneline -- <파일>`과 `git status`로 확인하고, 바뀐 파일이면 덮어쓰기 전에 물어본다.
+사용자가 `Assets/03_Resources`의 파일을 직접 만든 그림으로 바꿨을 수 있다. 실행 전에 `git log --oneline -- <파일>`과 `git status`로 확인하고, 바뀐 파일이면 덮어쓰기 전에 물어본다.
 
 난수 시드가 고정돼 있어 같은 코드는 같은 그림을 낸다. 다만 `R`을 쓰는 줄을 앞쪽에 추가하면 뒤의 돌·새싹 배치가 모두 바뀌므로, 새 요소에는 별도의 `random.Random(숫자)`를 쓴다.
 

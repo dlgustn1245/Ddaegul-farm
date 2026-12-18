@@ -9,8 +9,8 @@ description: 열려 있는 유니티 에디터에서 MainScene 화면을 배치�
 
 ## 순서
 
-1. **상태 확인.** 활성 씬이 `Assets/Scenes/MainScene.unity`인지, `isDirty`와 플레이 모드가 아닌지 본다. 저장하지 않은 변경이 있으면 사용자가 작업 중인 것이므로 저장하기 전에 물어본다.
-2. **수정.** 기존 오브젝트는 `result.RegisterObjectModification(obj)` 뒤에 바꾼다. 그래야 사용자가 Ctrl+Z로 되돌릴 수 있다. 여러 작물에 공통인 변경은 씬이 아니라 `Assets/Prefabs`의 프리팹에 한다(`PrefabUtility.LoadPrefabContents` → `SaveAsPrefabAsset` → `UnloadPrefabContents`).
+1. **상태 확인.** 활성 씬이 `Assets/01_Scenes/MainScene.unity`인지, `isDirty`와 플레이 모드가 아닌지 본다. 저장하지 않은 변경이 있으면 사용자가 작업 중인 것이므로 저장하기 전에 물어본다.
+2. **수정.** 기존 오브젝트는 `result.RegisterObjectModification(obj)` 뒤에 바꾼다. 그래야 사용자가 Ctrl+Z로 되돌릴 수 있다. 여러 작물에 공통인 변경은 씬이 아니라 `Assets/04_Prefabs`의 프리팹에 한다(`PrefabUtility.LoadPrefabContents` → `SaveAsPrefabAsset` → `UnloadPrefabContents`).
 3. **저장.** `EditorSceneManager.MarkSceneDirty` 후 `SaveScene`.
 4. **캡처.** [capture.cs](capture.cs) 내용을 그대로 `Unity_RunCommand`의 `Code`로 넘긴다. `Temp/screen.png`(git 제외)가 생기면 Read로 열어 눈으로 확인한다.
 5. **콘솔 확인.** `Unity_GetConsoleLogs`로 오류와 경고를 본다.
