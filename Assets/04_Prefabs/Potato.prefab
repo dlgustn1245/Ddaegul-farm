@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8719215618263734211}
   - component: {fileID: 7153000468029993926}
+  - component: {fileID: 1511728508172205427}
   m_Layer: 0
   m_Name: Potato
   m_TagString: Untagged
@@ -47,6 +48,26 @@ SortingGroup:
   m_SortingOrder: 0
   m_SortAtRoot: 0
   m_Sort3DAs2D: 0
+--- !u!114 &1511728508172205427
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2116140192060659271}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79b25551714340d4d996da97b4b73cdc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Crop
+  body: {fileID: 7800471247438401839}
+  shadow: {fileID: 2190012064441275159}
+  dirtMoundPrefab: {fileID: 6977329361286171184, guid: 4c21f728a80457447b146282cb88b0c2, type: 3}
+  walkSpeed: 0.5
+  rollSpeed: 7
+  friction: 1.5
+  bounce: 0.7
+  id: 0
 --- !u!1 &5904243783915108466
 GameObject:
   m_ObjectHideFlags: 0

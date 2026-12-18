@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
-using UnityEngine.Rendering;
 
 // 서버 목록과 화면의 작물을 맞춘다. 목록에 새로 생긴 id는 등장, 없어진 id는 퇴장.
 public class FarmServer : MonoBehaviour
@@ -14,26 +13,26 @@ public class FarmServer : MonoBehaviour
     public GameObject sweetPotatoPrefab;
     public Transform cropParent;
 
-    readonly Dictionary<long, GameObject> crops = new();
+    readonly Dictionary<long, Crop> crops = new();
     string adminKey;
 
     void Start()
     {
         adminKey = ReadAdminKey();
-        StartCoroutine(PollGetDrawings());
+        StartCoroutine(Poll());
     }
 
-    IEnumerator PollGetDrawings()
+    IEnumerator Poll()
     {
         var wait = new WaitForSeconds(interval);
         while (true)
         {
-            yield return GetDrawings();
+            yield return Sync();
             yield return wait; // 앞 요청이 끝난 뒤에 기다리므로 요청이 겹치지 않는다
         }
     }
 
-    IEnumerator GetDrawings()
+    IEnumerator Sync()
     {
         using var request = UnityWebRequest.Get($"{serverUrl}/drawings");
         request.timeout = 10;
@@ -45,13 +44,15 @@ public class FarmServer : MonoBehaviour
             Debug.LogWarning($"목록 조회 실패: {request.error}");
             yield break;
         }
-        print($"GetDrawings: {request.downloadHandler.text}");
         GetDrawingsResponse response = null;
         try
         {
             response = JsonUtility.FromJson<GetDrawingsResponse>(request.downloadHandler.text);
         }
-        catch (System.ArgumentException) { } // 공유기 로그인 페이지처럼 JSON이 아닌 응답
+        catch (System.ArgumentException)
+        {
+            // 공유기 로그인 페이지처럼 JSON이 아닌 응답
+        }
         if (response?.items == null)
         {
             Debug.LogWarning("목록이 JSON이 아님");
@@ -59,10 +60,17 @@ public class FarmServer : MonoBehaviour
         }
 
         var ids = new HashSet<long>();
-        foreach (var item in response.items) ids.Add(item.id);
+        foreach (var item in response.items)
+        {
+            ids.Add(item.id);
+        }
         foreach (var id in new List<long>(crops.Keys))
         {
-            if (!ids.Contains(id)) Leave(id);
+            if (!ids.Contains(id))
+            {
+                crops[id].Leave(); // 퇴장 연출이 끝나면 스스로 사라진다
+                crops.Remove(id);
+            }
         }
 
         foreach (var item in response.items)
@@ -92,41 +100,50 @@ public class FarmServer : MonoBehaviour
             yield break;
         }
         texture.wrapMode = TextureWrapMode.Clamp;
-        var sprite = Sprite.Create(texture, 
-            new Rect(0, 0, texture.width, texture.height), 
-            new Vector2(0.5f, 0.5f), 500f, 0, SpriteMeshType.FullRect);
+        var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 500f, 0, SpriteMeshType.FullRect);
 
-        var crop = Instantiate(item.crop == "sweetpotato" ? sweetPotatoPrefab : potatoPrefab, cropParent);
+        var prefab = item.crop == "sweetpotato" ? sweetPotatoPrefab : potatoPrefab;
+        Crop crop = Instantiate(prefab, cropParent).GetComponent<Crop>();
         crop.name = $"{item.crop}_{item.id}";
-        crop.transform.Find("Body").GetComponent<SpriteRenderer>().sprite = sprite;
-        Place(crop, new Vector2(Random.Range(-8f, 8f), Random.Range(-4.5f, -1.2f)));
-        // TODO 등장: DirtMound를 띄우고 땅에서 솟아오르게
-        // TODO 돌아다니기와 굴러가기는 작물 프리팹의 스크립트에서
+        crop.id = item.id;
+        crop.SetDrawing(sprite);
+        crop.SetGround(new Vector2(Random.Range(-8f, 8f), Random.Range(Crop.Front, Crop.Back)));
         crops.Add(item.id, crop);
     }
 
-    // 아래쪽일수록 크고 앞에 그린다. 작물이 움직이면 y가 바뀔 때마다 다시 맞춰야 한다.
-    void Place(GameObject crop, Vector2 ground)
+    // 누른 곳의 작물. 겹쳤으면 앞(아래쪽)에 있는 것. 퇴장 중인 작물은 목록에 없다.
+    public Crop CropAt(Vector2 point)
     {
-        crop.transform.position = ground;
-        crop.transform.localScale = Vector3.one * (0.27f - 0.175f * ground.y);
-        crop.GetComponent<SortingGroup>().sortingOrder = Mathf.RoundToInt(-ground.y * 100);
+        Crop front = null;
+        foreach (var crop in crops.Values)
+        {
+            if (crop.Contains(point) && (front == null || crop.transform.position.y < front.transform.position.y))
+            {
+                front = crop;
+            }
+        }
+        return front;
     }
 
-    void Leave(long id)
+    // 부적절한 그림은 보통 방금 올라온 것이다.
+    public void DeleteNewest()
     {
-        var crop = crops[id];
-        crops.Remove(id);
-        // TODO 퇴장 연출이 끝난 뒤에 지우기
-        var sprite = crop.transform.Find("Body").GetComponent<SpriteRenderer>().sprite;
-        Destroy(crop);
-        Destroy(sprite.texture); // 오래 켜 두는 전시라 지우지 않으면 메모리가 계속 쌓인다
-        Destroy(sprite);
+        long newest = 0;
+        foreach (var id in crops.Keys)
+        {
+            newest = System.Math.Max(newest, id);
+        }
+        if (newest != 0)
+        {
+            Delete(newest);
+        }
     }
 
     // 운영자용. 성공하면 다음 조회 때 목록에서 빠지면서 퇴장한다.
-    // TODO 어떤 작물을 지울지 고르는 키 입력
-    public void Delete(long id) => StartCoroutine(DeleteRequest(id));
+    public void Delete(long id)
+    {
+        StartCoroutine(DeleteRequest(id));
+    }
 
     IEnumerator DeleteRequest(long id)
     {

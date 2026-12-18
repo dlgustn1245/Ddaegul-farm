@@ -2,7 +2,7 @@
 # OCI 배포. 새로 만든 Ubuntu 서버에서 실행하며, 다시 실행하면 업데이트가 된다.
 #
 # 먼저 할 일
-#   1. OCI 인스턴스: Ubuntu 24.04, VM.Standard.E2.1.Micro, 공용 IP
+#   1. OCI 인스턴스: Ubuntu 24.04, 공용 IP. 무료 형태 중 VM.Standard.A1.Flex(1 OCPU, 2GB)로 운영 중이고 E2.1.Micro도 된다.
 #   2. OCI 보안 목록 수신 규칙: 0.0.0.0/0 에서 TCP 80, 443
 #   3. 도메인 DNS: A 레코드를 공용 IP로
 #

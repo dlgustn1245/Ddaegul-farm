@@ -33,3 +33,6 @@ static Vector3 W(float px, float py) => new Vector3((px - 960f) / 100f, (540f - 
 - `Image`는 `UnityEngine.UI.Image`로 끝까지 적는다. 실행 환경의 네임스페이스와 이름이 겹쳐 컴파일되지 않는다.
 - `FindFirstObjectByType`은 6000.7에서 사용 중단됐다. `FindAnyObjectByType`이나 `GameObject.Find`를 쓴다.
 - UI 그림은 `raycastTarget = false`로 둔다. 작물 터치를 가로채지 않게 하기 위해서다.
+- `Crops` 아래 배치 예시는 꺼져 있다. 켜 두면 실행 중에 실제 작물처럼 움직인다. 예시로 찍을 때는 같은 명령 안에서 켜고 찍은 뒤 다시 끈다.
+- `System.Reflection`은 쓸 수 없다. private 필드는 건드리지 말고 public 필드나 메서드로 시험한다.
+- 플레이 모드의 움직임(등장, 굴러가기, 퇴장)은 명령 사이가 몇 초씩 걸려 놓치기 쉽다. `Time.timeScale`을 0.05~0.15로 낮추고 찍은 뒤 1로 되돌린다.

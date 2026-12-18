@@ -23,6 +23,8 @@ node --test --test-name-pattern="퇴장" server/server.test.js   # 이름으로 
 - 환경 변수: `PORT`, `HOST`, `DATA_DIR`(그림 저장 위치, 기본 `server/data`), `ADMIN_KEY`(`npm start`가 `server/.env`에서 읽음. 없으면 삭제 기능이 꺼진다).
 - 배포는 OCI의 Ubuntu 서버에 `server/deploy.sh`로 한다. 순서는 파일 맨 위에 있고, 다시 실행하면 업데이트가 된다. 관리자 키는 서버의 `/etc/ddaegul-farm.env`에 따로 있다.
 - 유니티는 6000.7.0f1 에디터로 연다. 빌드 스크립트와 유니티 테스트는 아직 없다.
+- Enter Play Mode에서 Domain Reload가 꺼져 있다. static 필드는 다음 플레이까지 값이 남으므로 런타임 스크립트에 쓰지 않는다.
+- README의 스크린샷은 `docs/`에 있다. 화면이 바뀌면 다시 찍는다. 전시 화면은 `Crops`의 배치 예시를 잠깐 켜고 찍는다.
 
 ## 여러 파일을 함께 봐야 알 수 있는 것
 
@@ -53,18 +55,18 @@ node --test --test-name-pattern="퇴장" server/server.test.js   # 이름으로 
 - 아래쪽일수록 크게: `크기 = 0.27 - 0.175 × y`
 - 좌우 벽 x = ±9.44, 밭 y = -5.4 ~ 0.2
 - 런타임에 받은 그림은 밉맵을 켠 `Texture2D`로 읽는다. 원본보다 훨씬 작게 표시돼서 끄면 테두리가 거칠다.
-- 서버 통신은 `Assets/02_Scripts/Network/FarmServer.cs` 하나가 맡는다. 1초마다 목록을 받아 작물을 만들고 없앤다. 삭제용 관리자 키는 프로젝트 폴더(빌드는 실행 파일 옆)의 `admin-key.txt`에서 읽으며 git에서 제외돼 있다.
-- `Crops` 아래 작물은 배치 예시다. QR 그림은 `Assets/03_Resources/UI/Qr.png`(https://farm.lhsdev.info)이고, 주소가 바뀌면 farm-art 스킬의 `art.py`에 있는 `QR` 값을 바꿔 다시 만든다.
+- 서버 통신은 `Assets/02_Scripts/Network/FarmServer.cs` 하나가 맡는다. 1초마다 목록을 받아 작물을 만들고 없애며, 화면에 있는 작물 목록도 여기에만 있다. 작물 하나의 움직임은 프리팹의 `Crop.cs`, 터치와 운영자 키는 `FarmInput.cs`가 맡는다. 삭제용 관리자 키는 프로젝트 폴더(빌드는 실행 파일 옆)의 `admin-key.txt`에서 읽으며 git에서 제외돼 있다.
+- `Crops` 아래의 꺼진 작물은 배치 예시다. QR 그림은 `Assets/03_Resources/UI/Qr.png`(https://farm.lhsdev.info)이고, 주소가 바뀌면 farm-art 스킬의 `art.py`에 있는 `QR` 값을 바꿔 다시 만든다.
 
 ## 정해진 동작
 
-화면 설계서가 저장소에 없으므로 요지를 적어 둔다.
+화면 설계서는 `docs/wireframe.html`이다. 압축된 번들 HTML이라 브라우저로 열어야 보이므로 요지를 적어 둔다. 설계서의 제목 "구황작물 꾸미기"는 예전 이름이다.
 
 - 등장: 흙이 튀며 땅에서 솟아오른 뒤 돌아다닌다.
 - 이동: 좌우로 움직이고 끝에서 방향을 바꾼다. 작물끼리는 그냥 지나간다.
 - 터치: 누른 지점의 반대쪽으로 굴러가고, 멈추면 다시 돌아다닌다. 벽에 부딪히면 튕겨 나온다.
 - 구름은 천천히 움직이고, 타이틀과 QR은 항상 맨 위에 있다.
-- 부적절한 그림은 운영자가 키보드로 삭제한다(`DELETE /drawings/<id>`).
+- 부적절한 그림은 운영자가 삭제한다. Ctrl+클릭은 그 작물, Delete 키는 가장 최근 작물(`DELETE /drawings/<id>`).
 
 ## 작업 규칙
 

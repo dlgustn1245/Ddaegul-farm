@@ -102,6 +102,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5778127735284670276}
   - component: {fileID: 4186833930322561352}
+  - component: {fileID: 1929577306656255218}
   m_Layer: 0
   m_Name: SweetPotato
   m_TagString: Untagged
@@ -139,6 +140,26 @@ SortingGroup:
   m_SortingOrder: 0
   m_SortAtRoot: 0
   m_Sort3DAs2D: 0
+--- !u!114 &1929577306656255218
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1662583057791822367}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79b25551714340d4d996da97b4b73cdc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Crop
+  body: {fileID: 8025418086431420171}
+  shadow: {fileID: 1454851753305905073}
+  dirtMoundPrefab: {fileID: 6977329361286171184, guid: 4c21f728a80457447b146282cb88b0c2, type: 3}
+  walkSpeed: 0.5
+  rollSpeed: 7
+  friction: 1.5
+  bounce: 0.7
+  id: 0
 --- !u!1 &8685831706496524245
 GameObject:
   m_ObjectHideFlags: 0

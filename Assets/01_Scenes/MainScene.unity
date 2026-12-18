@@ -137,7 +137,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2116140192060659271, guid: 704868679011a0f4ea879f52093c651a, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7153000468029993926, guid: 704868679011a0f4ea879f52093c651a, type: 3}
       propertyPath: m_SortingOrder
@@ -528,6 +528,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Potato_Near
       objectReference: {fileID: 0}
+    - target: {fileID: 2116140192060659271, guid: 704868679011a0f4ea879f52093c651a, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7153000468029993926, guid: 704868679011a0f4ea879f52093c651a, type: 3}
       propertyPath: m_SortingOrder
       value: 386
@@ -604,6 +608,7 @@ GameObject:
   m_Component:
   - component: {fileID: 404822537}
   - component: {fileID: 404822536}
+  - component: {fileID: 404822538}
   m_Layer: 0
   m_Name: FarmServer
   m_TagString: Untagged
@@ -643,6 +648,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &404822538
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 404822535}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d40486933d4ad3945b57a6975ddb4f1c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmInput
+  server: {fileID: 404822536}
 --- !u!1 &727853440
 GameObject:
   m_ObjectHideFlags: 0
@@ -735,6 +753,10 @@ PrefabInstance:
     - target: {fileID: 2116140192060659271, guid: 704868679011a0f4ea879f52093c651a, type: 3}
       propertyPath: m_Name
       value: Potato_Spawning
+      objectReference: {fileID: 0}
+    - target: {fileID: 2116140192060659271, guid: 704868679011a0f4ea879f52093c651a, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7153000468029993926, guid: 704868679011a0f4ea879f52093c651a, type: 3}
       propertyPath: m_SortingOrder
@@ -1447,6 +1469,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: DirtMound
       objectReference: {fileID: 0}
+    - target: {fileID: 6977329361286171184, guid: 4c21f728a80457447b146282cb88b0c2, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7870138124531417968, guid: 4c21f728a80457447b146282cb88b0c2, type: 3}
       propertyPath: m_SortingOrder
       value: 329
@@ -1598,6 +1624,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: SweetPotato_Far
       objectReference: {fileID: 0}
+    - target: {fileID: 1662583057791822367, guid: a0fb04b3a67e3a54d87c7d6b15c00404, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4186833930322561352, guid: a0fb04b3a67e3a54d87c7d6b15c00404, type: 3}
       propertyPath: m_SortingOrder
       value: 163
@@ -1675,6 +1705,10 @@ PrefabInstance:
     - target: {fileID: 2116140192060659271, guid: 704868679011a0f4ea879f52093c651a, type: 3}
       propertyPath: m_Name
       value: Potato_Touched
+      objectReference: {fileID: 0}
+    - target: {fileID: 2116140192060659271, guid: 704868679011a0f4ea879f52093c651a, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7153000468029993926, guid: 704868679011a0f4ea879f52093c651a, type: 3}
       propertyPath: m_SortingOrder

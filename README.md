@@ -1,25 +1,91 @@
 # 데굴데굴 감자밭
 
-모바일 웹에서 감자나 고구마를 꾸며 보내면, 전시 화면(PC)의 밭에서 솟아올라 돌아다니는 참여형 인터랙티브 콘텐츠입니다.
+폰으로 감자나 고구마를 꾸며 보내면 전시 화면의 밭에서 솟아올라 돌아다니는 참여형 전시 프로그램입니다.
 화면 속 작물을 터치하면 데굴데굴 굴러갑니다.
+
+![전시 화면](docs/screen.png)
+
+<p>
+  <img src="docs/mobile-pick.png" width="240" alt="작물 고르기">
+  <img src="docs/mobile-draw.png" width="240" alt="꾸미기">
+  <img src="docs/mobile-sent.png" width="240" alt="전송 완료">
+</p>
 
 ## 흐름
 
 1. 전시 화면의 QR로 모바일 웹에 접속
-2. 감자 또는 고구마를 고르고 펜으로 꾸미기
-3. 보내기를 누르면 서버를 거쳐 전시 화면에 전달
-4. 흙이 튀며 땅에서 등장한 뒤 밭을 돌아다님
-5. 터치하면 굴러갔다가 다시 돌아다님
+2. 감자나 고구마를 고르고 펜으로 꾸미기
+3. 보내면 서버에 저장되고, 전시 화면이 1초 안에 가져감
+4. 흙이 튀며 땅에서 솟아오른 뒤 밭을 돌아다님
+5. 터치하면 누른 곳의 반대쪽으로 굴러갔다가 다시 돌아다님
 
 ## 구성
 
-| 폴더 | 내용 |
+```
+폰 브라우저 ──POST /drawings──▶ server/ (Node.js) ◀──GET /drawings (1초마다)── 전시 화면 (Unity)
+```
+
+| 위치 | 내용 |
 |---|---|
-| `unity/` | 전시 화면 프로그램 (Unity 3D URP, 1920×1080) |
-| `server/` | 이미지 저장과 실시간 전달 (Node.js, WebSocket) |
-| `server/public/` | 모바일 꾸미기 화면 (HTML Canvas) |
-| `docs/` | 화면 설계서, 시연 영상 |
+| `Assets/`, `Packages/`, `ProjectSettings/` | 전시 화면 (Unity 6000.7, URP 2D 스프라이트, 1920×1080) |
+| `server/server.js` | 그림 저장과 목록 제공 (Node.js, 외부 패키지 없음) |
+| `server/public/index.html` | 모바일 꾸미기 화면 (HTML Canvas, 한 파일) |
+| `server/deploy.sh` | Ubuntu 서버 배포 (Caddy로 HTTPS, systemd로 상시 실행) |
+| `docs/wireframe.html` | 화면 설계서 (모바일 3장, 전시 화면 1장). 내려받아 브라우저로 엽니다. 제목은 예전 이름인 "구황작물 꾸미기"입니다. |
+| `docs/*.png` | 이 문서의 스크린샷 |
+
+### 화면과 서버를 맞추는 방법
+
+`GET /drawings`는 새 그림이 아니라 **지금 화면에 있어야 할 작물 전체**(최대 30개, 오래된 순)를 돌려줍니다.
+전시 화면은 이 목록을 1초마다 받아 지금 화면과 비교하고, 새 id는 등장시키고 없어진 id는 퇴장시킵니다.
+
+30개를 넘어 가장 오래된 작물이 빠질 때, 운영자가 작물을 지울 때, 프로그램을 다시 켜서 작물을 되살릴 때 모두 이 비교 하나로 처리됩니다.
+그래서 WebSocket 같은 실시간 연결이나 별도의 이벤트 API가 없습니다.
+
+| 요청 | 설명 |
+|---|---|
+| `POST /drawings?crop=potato` | 본문은 PNG. 감자 725×600, 고구마(`sweetpotato`) 1160×490, 300KB 이하 |
+| `GET /drawings` | `{"items":[{"id":…,"crop":"potato"}]}` |
+| `GET /drawings/<id>.png` | 작물 그림 |
+| `DELETE /drawings/<id>` | 운영자 삭제. `x-admin-key` 헤더 필요 |
+
+전송은 1분에 30장까지입니다. 전시장 와이파이에서는 여러 관람객이 IP 하나를 같이 쓰므로 IP별이 아니라 전체 합계로 셉니다.
 
 ## 실행 방법
 
-(작성 예정)
+### 서버
+
+Node.js 22.9 이상이 필요합니다.
+
+```bash
+npm start --prefix server   # 이 PC와 같은 공유기의 폰에서 열 주소를 출력
+npm test --prefix server
+```
+
+| 환경 변수 | 내용 |
+|---|---|
+| `ADMIN_KEY` | 운영자 삭제 키. `server/.env`에 `ADMIN_KEY=…`로 적으면 `npm start`가 읽습니다. 없으면 삭제가 꺼집니다. |
+| `PORT`, `HOST` | 기본 3000번, 모든 주소 |
+| `DATA_DIR` | 그림 저장 위치. 기본 `server/data`, 퇴장한 그림은 그 아래 `old/` |
+
+### 전시 화면
+
+1. Unity 6000.7.0f1로 저장소 루트를 열고 `Assets/01_Scenes/MainScene.unity`를 엽니다.
+2. `FarmServer` 오브젝트의 Server Url을 확인합니다. 기본값은 배포한 서버(`https://farm.lhsdev.info`)이고, 내 PC의 서버를 쓰려면 `http://localhost:3000`으로 바꿉니다. http 주소는 localhost만 쓸 수 있습니다.
+3. 운영자 삭제를 쓰려면 서버의 관리자 키를 프로젝트 폴더(빌드에서는 실행 파일 옆)의 `admin-key.txt`에 넣습니다. 이 파일은 git에 올라가지 않습니다.
+
+| 입력 | 동작 |
+|---|---|
+| 터치, 클릭 | 작물이 누른 곳의 반대쪽으로 굴러감 |
+| Ctrl + 클릭 | 그 작물 삭제 |
+| Delete | 가장 최근에 올라온 작물 삭제 |
+
+### 배포
+
+새 Ubuntu 서버에서 [`server/deploy.sh`](server/deploy.sh)를 실행합니다. 미리 할 일(포트 열기, DNS)은 파일 맨 위에 있고, 다시 실행하면 업데이트됩니다.
+
+```bash
+ssh ubuntu@<IP> "mkdir -p farm"
+scp -r server/server.js server/package.json server/public server/deploy.sh ubuntu@<IP>:farm/
+ssh ubuntu@<IP> "sudo bash farm/deploy.sh <도메인>"
+```
