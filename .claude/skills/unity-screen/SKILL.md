@@ -36,3 +36,18 @@ static Vector3 W(float px, float py) => new Vector3((px - 960f) / 100f, (540f - 
 - `Crops` 아래 배치 예시는 꺼져 있다. 켜 두면 실행 중에 실제 작물처럼 움직인다. 예시로 찍을 때는 같은 명령 안에서 켜고 찍은 뒤 다시 끈다.
 - `System.Reflection`은 쓸 수 없다. private 필드는 건드리지 말고 public 필드나 메서드로 시험한다.
 - 플레이 모드의 움직임(등장, 굴러가기, 퇴장)은 명령 사이가 몇 초씩 걸려 놓치기 쉽다. `Time.timeScale`을 0.05~0.15로 낮추고 찍은 뒤 1로 되돌린다.
+- 에디터 모드 캡처는 항상 낮이다. 시간대 색은 실행 중에 만들어진다. 노을·밤은 플레이 모드에서 `DayCycle`의 `cycleSeconds`를 아주 크게 해 시간을 멈추고 `time`을 0.5(노을)나 0.7(밤)로 옮긴 뒤 찍는다.
+- 에디터 창에 포커스가 없으면 `InputSystem.QueueStateEvent` 같은 가짜 입력이 플레이 모드에 닿지 않는다. 터치 효과는 `record.cs`의 `Touch`처럼 같은 프리팹을 직접 만들어 확인하고, 실제 클릭은 사용자에게 부탁한다.
+
+## 녹화 (README GIF)
+
+1. `farm-server` 스킬로 시험 서버를 켜고 플레이 모드에서 `serverUrl`을 바꾼다. 처음 받은 작물의 말풍선이 사라지도록 15초쯤 기다린다.
+2. 새 작물 하나를 curl로 보낸 직후 [record.cs](record.cs)를 `Code`로 넘긴다. `Touches`의 지점은 그때 작물 위치를 보고 고친다.
+3. `Temp/gif/done.txt`가 생기면 프레임을 묶는다. 720px, 128색이면 6MB쯤이다.
+
+```bash
+python -X utf8 -c "
+from PIL import Image; import glob
+fs=[Image.open(f).convert('RGB').resize((720,405), Image.LANCZOS).quantize(128, dither=Image.Dither.NONE) for f in sorted(glob.glob('Temp/gif/f_*.jpg'))]
+fs[0].save('docs/demo.gif', save_all=True, append_images=fs[1:], duration=83, loop=0, optimize=True)"
+```

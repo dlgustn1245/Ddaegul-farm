@@ -12,9 +12,14 @@ public class FarmServer : MonoBehaviour
     public GameObject potatoPrefab;
     public GameObject sweetPotatoPrefab;
     public Transform cropParent;
+    public DayCycle dayCycle;
 
     readonly Dictionary<long, Crop> crops = new();
     string adminKey;
+    bool restored; // 처음 받은 목록은 원래 있던 작물이라 "방금 도착"으로 보이지 않는다
+    float lastSuccess = -1f;
+    float lastMilliseconds;
+    string lastError = "아직 응답 없음";
 
     void Start()
     {
@@ -36,12 +41,15 @@ public class FarmServer : MonoBehaviour
     {
         using var request = UnityWebRequest.Get($"{serverUrl}/drawings");
         request.timeout = 10;
+        float started = Time.realtimeSinceStartup;
         yield return request.SendWebRequest();
+        lastMilliseconds = (Time.realtimeSinceStartup - started) * 1000f;
 
         // 실패를 빈 목록으로 다루면 와이파이가 잠깐 끊길 때 작물이 모두 퇴장한다.
         if (request.result != UnityWebRequest.Result.Success)
         {
             Debug.LogWarning($"목록 조회 실패: {request.error}");
+            lastError = request.error;
             yield break;
         }
         GetDrawingsResponse response = null;
@@ -56,8 +64,11 @@ public class FarmServer : MonoBehaviour
         if (response?.items == null)
         {
             Debug.LogWarning("목록이 JSON이 아님");
+            lastError = "목록이 JSON이 아님";
             yield break;
         }
+        lastSuccess = Time.realtimeSinceStartup;
+        lastError = "";
 
         var ids = new HashSet<long>();
         foreach (var item in response.items)
@@ -77,12 +88,13 @@ public class FarmServer : MonoBehaviour
         {
             if (!crops.ContainsKey(item.id))
             {
-                yield return Spawn(item);
+                yield return Spawn(item, restored);
             }
         }
+        restored = true;
     }
 
-    IEnumerator Spawn(DrawingItems item)
+    IEnumerator Spawn(DrawingItems item, bool fresh)
     {
         using var request = UnityWebRequest.Get($"{serverUrl}/drawings/{item.id}.png");
         request.timeout = 10;
@@ -106,9 +118,54 @@ public class FarmServer : MonoBehaviour
         Crop crop = Instantiate(prefab, cropParent).GetComponent<Crop>();
         crop.name = $"{item.crop}_{item.id}";
         crop.id = item.id;
+        crop.dayCycle = dayCycle;
         crop.SetDrawing(sprite);
-        crop.SetGround(new Vector2(Random.Range(-8f, 8f), Random.Range(Crop.Front, Crop.Back)));
+        if (fresh)
+        {
+            // 방금 보낸 사람이 찾기 쉽게 앞쪽 빈자리에 내고 표시한다.
+            crop.SetGround(EmptySpot());
+            crop.Highlight();
+        }
+        else
+        {
+            crop.SetGround(new Vector2(Random.Range(-8f, 8f), Random.Range(Crop.Front, Crop.Back)));
+        }
         crops.Add(item.id, crop);
+    }
+
+    // 앞쪽에서 아무 자리나 몇 군데 골라, 다른 작물과 가장 먼 곳.
+    Vector2 EmptySpot()
+    {
+        Vector2 best = Vector2.zero;
+        float bestDistance = -1f;
+        for (int i = 0; i < 16; i++)
+        {
+            var spot = new Vector2(Random.Range(-8f, 8f), Random.Range(Crop.Front, Crop.Front + 1.5f));
+            float nearest = float.MaxValue;
+            foreach (var crop in crops.Values)
+            {
+                nearest = Mathf.Min(nearest, Vector2.Distance(spot, crop.transform.position));
+            }
+            if (nearest > bestDistance)
+            {
+                best = spot;
+                bestDistance = nearest;
+            }
+        }
+        return best;
+    }
+
+    // 운영자 상태 표시(F1)에 쓰는 글
+    public string StatusText()
+    {
+        string connection = lastError == ""
+            ? $"정상 ({Time.realtimeSinceStartup - lastSuccess:0}초 전, {lastMilliseconds:0}ms)"
+            : $"실패: {lastError}" + (lastSuccess < 0f ? "" : $" (마지막 성공 {Time.realtimeSinceStartup - lastSuccess:0}초 전)");
+        return $"서버  {serverUrl}\n"
+            + $"연결  {connection}\n"
+            + $"작물  {crops.Count}개\n"
+            + $"삭제 키  {(adminKey == "" ? "없음 (admin-key.txt)" : "있음")}\n"
+            + $"화면  {1f / Time.smoothDeltaTime:0} fps";
     }
 
     // 누른 곳의 작물. 겹쳤으면 앞(아래쪽)에 있는 것. 퇴장 중인 작물은 목록에 없다.

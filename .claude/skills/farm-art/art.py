@@ -10,7 +10,9 @@ ART = Path(__file__).resolve().parents[3] / 'Assets/03_Resources'
 FOLDER = {'Background': 'Background', 'Field': 'Background', 'Cloud_1': 'Background', 'Cloud_2': 'Background',
           'Shadow': 'Crops', 'DirtMound': 'Crops', 'DirtClod': 'Crops',
           'Sample_Potato_A': 'Crops/Sample', 'Sample_Potato_B': 'Crops/Sample', 'Sample_SweetPotato': 'Crops/Sample',
-          'TitleLogo': 'UI', 'QrPanel': 'UI', 'Qr': 'UI', 'QrCaption': 'UI'}
+          'TitleLogo': 'UI', 'QrPanel': 'UI', 'Qr': 'UI', 'QrCaption': 'UI',
+          'Glow': 'Effects', 'Ring': 'Effects', 'Sparkle': 'Effects', 'Beam': 'Effects', 'Dust': 'Effects',
+          'Flowers': 'Effects', 'Badge': 'Effects'}
 R=random.Random(7)  # 고정값이라 다시 실행해도 같은 그림이 나온다
 out={}
 def svg(name,w,h,vb,body): out[name]=(w,h,f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{vb}">{body}</svg>')
@@ -89,7 +91,22 @@ QR = """1fd0c7f 1052841 175ce5d 174c95d 175d15d 1040c41 1fd557f 000be00 13f6297 
 1035792 1ac0b5f 149902d 17f39f6 001a916 1fd1151 105ef11 17577f0 17514c3 174e99f 1048037 1fd1349""".split()
 svg('Qr',376,376,'0 0 376 376','<rect width="376" height="376" fill="#fff"/><path shape-rendering="crispEdges" d="'
   +''.join(f'M{25+13*x} {25+13*y}h13v13h-13z' for y,row in enumerate(QR) for x in range(25) if int(row,16)>>(24-x)&1)+'"/>')
-svg('QrCaption',440,80,'0 0 220 40',f'<text x="110" y="29" text-anchor="middle" {F} font-weight="700" font-size="25" fill="#222">QR로 참여하기</text>')
+svg('QrCaption',440,80,'0 0 220 40',f'<text x="110" y="29" text-anchor="middle" {F} font-weight="700" font-size="25" fill="#222" stroke="#FFF9EA" stroke-width="6" stroke-linejoin="round" paint-order="stroke">QR로 참여하기</text>')  # 밤하늘에서도 읽히게 밝은 테두리
+
+# ---------- 효과 (흰색으로 그려 두고 유니티에서 색을 입힌다. 테두리 없음)
+svg('Glow',256,256,'0 0 256 256','<defs><radialGradient id="r"><stop offset="0" stop-color="#fff"/><stop offset=".22" stop-color="#fff" stop-opacity=".62"/><stop offset=".55" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="128" cy="128" r="128" fill="url(#r)"/>')
+svg('Ring',256,256,'0 0 256 256','<defs><filter id="b" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter></defs><circle cx="128" cy="128" r="104" fill="none" stroke="#fff" stroke-width="10" filter="url(#b)"/><circle cx="128" cy="128" r="104" fill="none" stroke="#fff" stroke-width="3"/>')
+svg('Sparkle',128,128,'0 0 128 128','<defs><filter id="b"><feGaussianBlur stdDeviation="6"/></filter></defs><circle cx="64" cy="64" r="18" fill="#fff" opacity=".7" filter="url(#b)"/><path d="M64 4C68 46 82 60 124 64C82 68 68 82 64 124C60 82 46 68 4 64C46 60 60 46 64 4Z" fill="#fff"/>')
+svg('Beam',128,512,'0 0 128 512','<defs><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient><linearGradient id="h"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="m"><rect width="128" height="512" fill="url(#h)"/></mask></defs><rect width="128" height="512" fill="url(#v)" mask="url(#m)"/>')
+svg('Dust',128,128,'0 0 128 128','<defs><filter id="b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs><path d="M30 84C14 82 14 60 32 58C32 38 56 32 66 46C76 30 104 36 100 58C116 60 116 84 98 86C80 94 48 94 30 84Z" fill="#E2CDA8" filter="url(#b)"/>')
+# 빈 땅을 누르면 피는 꽃. 파티클이 4칸 중 하나를 고르도록 한 장에 가로로 늘어놓는다.
+def flower(x,petal,center,n=5):
+    g=''.join(f'<ellipse cx="{x+64}" cy="34" rx="17" ry="27" fill="{petal}" transform="rotate({i*360/n:.0f} {x+64} 64)"/>' for i in range(n))
+    return g+f'<circle cx="{x+64}" cy="64" r="15" fill="{center}"/><circle cx="{x+59}" cy="59" r="5" fill="#fff" opacity=".5"/>'
+svg('Flowers',512,128,'0 0 512 128',flower(0,'#F49AC1','#F5C542')+flower(128,'#F5C542','#E8873A',6)+flower(256,'#FFFFFF','#F5C542')
+  +'<g transform="translate(384 0)"><path d="M64 120V70" stroke="#5E9150" stroke-width="8" stroke-linecap="round"/><path d="M64 74C40 76 20 58 22 34C46 32 64 50 64 74Z" fill="#74A862"/><path d="M64 70C86 70 106 52 104 28C80 28 64 46 64 70Z" fill="#8ABD74"/></g>')
+# 새로 온 작물 위에 뜨는 말풍선
+svg('Badge',360,170,'0 0 180 85',f'<path d="M14 6H166Q176 6 176 16V52Q176 62 166 62H104L90 78L76 62H14Q4 62 4 52V16Q4 6 14 6Z" fill="#F5C542" stroke="#222" stroke-width="4" stroke-linejoin="round"/><text x="90" y="44" text-anchor="middle" {F} font-weight="900" font-size="27" fill="#222">방금 도착!</text>')
 
 browser = next((p for p in map(Path, (
     r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
