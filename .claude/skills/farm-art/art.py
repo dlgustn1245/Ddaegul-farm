@@ -9,7 +9,7 @@ from pathlib import Path
 ART = Path(__file__).resolve().parents[3] / 'Assets/03_Resources'
 FOLDER = {'Sample_Potato_A': 'Crops/Sample', 'Sample_Potato_B': 'Crops/Sample', 'Sample_SweetPotato': 'Crops/Sample',
           'Sample_Carrot': 'Crops/Sample',
-          'TitleLogo': 'UI', 'QrPanel': 'UI', 'Qr': 'UI', 'QrCaption': 'UI',
+          'AppIcon': 'UI', 'TitleLogo': 'UI', 'QrPanel': 'UI', 'Qr': 'UI', 'QrCaption': 'UI',
           'Glow': 'Effects', 'Ring': 'Effects', 'Sparkle': 'Effects', 'Beam': 'Effects', 'Dust': 'Effects',
           'Badge': 'Effects'}
 out={}
@@ -33,6 +33,20 @@ mini=lambda x,y,s,shape,fill,face,r:f'<g transform="translate({x} {y}) rotate({r
 svg('TitleLogo',840,200,'0 0 420 100',
   mini(-18,2,.56,PO,'#F3EEE2','<path d="M86 76h.1M128 74h.1" stroke-width="13"/><path d="M98 100c5 6 14 6 20 0"/>',-6)
   +f'<text x="92" y="67" {F} font-weight="900" font-size="44" letter-spacing="0" fill="#FFF9EA" stroke="#222" stroke-width="8" stroke-linejoin="round" paint-order="stroke">데굴데굴 감자밭</text>')
+# 대표 아이콘. 16px에서도 보이도록 테두리와 눈을 굵게, 잎을 크게 그린다.
+svg('AppIcon',1024,1024,'0 0 200 200',f'''<defs>
+  <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FBF0D6"/><stop offset="1" stop-color="#EED3A2"/></linearGradient>
+  <clipPath id="p"><path d="{PO}"/></clipPath></defs>
+  <g {L}><path d="M102 72C105 58 104 48 99 38" stroke="#222" stroke-width="21"/><path d="M102 72C105 58 104 48 99 38" stroke="#7DB765" stroke-width="8"/></g>
+  <g stroke="#222" stroke-width="8" stroke-linejoin="round"><path d="M98 41C82 49 52 44 40 17C68 4 96 14 98 41Z" fill="#8ECB74"/><path d="M98 41C98 17 125 0 156 9C151 38 122 52 98 41Z" fill="#A5DB88"/></g>
+  <g {L} stroke="#5E9A4B" stroke-width="3.5"><path d="M57 23C69 25 79 29 87 35M140 17C127 20 116 26 109 33"/></g>
+  <g transform="translate(-23 29) scale(1.14)"><path d="{PO}" fill="url(#g)"/>
+    <g clip-path="url(#p)"><path d="M30 104C62 142 150 142 184 84V160H30Z" fill="#DDB87F" opacity=".55"/><ellipse cx="76" cy="50" rx="17" ry="7" transform="rotate(-24 76 50)" fill="#fff" opacity=".8"/>
+      <g {L} stroke="#C99F63" stroke-width="4"><path d="M140 48q5 3 10 1M60 114q5 3 9 1M140 112q5 2 9-1"/></g></g>
+    <path d="{PO}" fill="none" stroke="#222" stroke-width="7" stroke-linejoin="round"/>
+    <ellipse cx="68" cy="95" rx="9" ry="6" fill="#F59A8B"/><ellipse cx="146" cy="92" rx="9" ry="6" fill="#F59A8B"/>
+    <circle cx="85" cy="80" r="7.5" fill="#222"/><circle cx="129" cy="78" r="7.5" fill="#222"/><circle cx="87.5" cy="77" r="2.6" fill="#fff"/><circle cx="131.5" cy="75" r="2.6" fill="#fff"/>
+    <path d="M98 92C101 101 113 101 116 91" {L} stroke="#222" stroke-width="6"/></g>''')
 svg('QrPanel',440,440,'0 0 220 220','<rect x="1.5" y="1.5" width="217" height="217" rx="14" fill="#fff" stroke="#222" stroke-width="3"/>')
 # https://farm.lhsdev.info 의 QR(버전 2, 복원 수준 M). 한 줄이 16진수 하나, 왼쪽 칸이 높은 비트다.
 # 주소가 바뀌면 npm 안의 qrcode-terminal/vendor/QRCode 로 다시 뽑아 바꾼다.
