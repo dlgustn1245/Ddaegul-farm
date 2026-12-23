@@ -46,7 +46,7 @@ test('그림 받기부터 퇴장, 삭제, 복원까지', async () => {
   assert.deepEqual((await a.list()).map((item) => item.id), Array.from({ length: 30 }, (_, i) => i + 1), '저장된 그림 복원');
 
   // 잘못된 그림은 거절
-  assert.equal((await a.post('carrot', png(725, 600))).status, 400);
+  assert.equal((await a.post('onion', png(725, 600))).status, 400);
   assert.equal((await a.post('toString', png(725, 600))).status, 400);
   assert.equal((await a.post('potato', 'hello')).status, 400);
   assert.equal((await a.post('potato', png(30000, 30000))).status, 400);
@@ -77,12 +77,17 @@ test('그림 받기부터 퇴장, 삭제, 복원까지', async () => {
   assert.equal((await a.get('/drawings/2.png')).status, 404);
   assert.equal((await a.get('/..%2f.env')).status, 404);
 
+  // 당근도 받는다. 아래 다시 켜기에서 파일 이름으로 복원되는 것까지 확인한다
+  assert.equal((await a.post('carrot', png(725, 600))).status, 400, '감자 크기는 당근이 아님');
+  assert.equal((await a.post('carrot', png(600, 850))).status, 201);
+
   // 동시에 보내도 id가 겹치지 않고, 1분에 30장까지만 받는다
   const burst = await Promise.all(Array.from({ length: 32 }, () => a.post('potato', png(725, 600))));
-  assert.equal(burst.filter((res) => res.status === 201).length, 29);
-  assert.equal(burst.filter((res) => res.status === 429).length, 3);
+  assert.equal(burst.filter((res) => res.status === 201).length, 28);
+  assert.equal(burst.filter((res) => res.status === 429).length, 4);
   const before = await a.list();
   assert.equal(new Set(before.map((item) => item.id)).size, 30);
+  assert.equal(before.filter((item) => item.crop === 'carrot').length, 1);
 
   // 다시 켜도 그대로
   a.server.close();

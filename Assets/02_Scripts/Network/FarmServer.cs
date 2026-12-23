@@ -11,8 +11,13 @@ public class FarmServer : MonoBehaviour
     public float interval = 1f;
     public GameObject potatoPrefab;
     public GameObject sweetPotatoPrefab;
+    public GameObject carrotPrefab;
     public Transform cropParent;
     public DayCycle dayCycle;
+    public Field field;
+    public FarmCamera farmCamera;
+
+    public Dictionary<long, Crop>.ValueCollection Crops => crops.Values; // 화면에 있는 작물. 퇴장 중인 작물은 빠져 있다
 
     readonly Dictionary<long, Crop> crops = new();
     string adminKey;
@@ -104,7 +109,7 @@ public class FarmServer : MonoBehaviour
             yield break; // 다음 조회 때 다시 받는다
         }
 
-        // 원본보다 훨씬 작게 그려지므로 밉맵이 있어야 테두리가 매끄럽다.
+        // 원본보다 작게 그려지므로 밉맵이 있어야 선이 매끄럽다.
         var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true);
         if (!texture.LoadImage(request.downloadHandler.data, true))
         {
@@ -112,39 +117,41 @@ public class FarmServer : MonoBehaviour
             yield break;
         }
         texture.wrapMode = TextureWrapMode.Clamp;
-        var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 500f, 0, SpriteMeshType.FullRect);
+        texture.filterMode = FilterMode.Trilinear;
+        texture.anisoLevel = 4;
 
-        var prefab = item.crop == "sweetpotato" ? sweetPotatoPrefab : potatoPrefab;
+        var prefab = item.crop switch
+        {
+            "sweetpotato" => sweetPotatoPrefab,
+            "carrot" => carrotPrefab,
+            _ => potatoPrefab,
+        };
         Crop crop = Instantiate(prefab, cropParent).GetComponent<Crop>();
         crop.name = $"{item.crop}_{item.id}";
-        crop.id = item.id;
-        crop.dayCycle = dayCycle;
-        crop.SetDrawing(sprite);
+        // 방금 보낸 사람이 찾기 쉽게 앞쪽 빈자리에 내고 표시한다.
+        Vector3 spot = fresh ? EmptySpot(Field.Front, Field.Front + 2f) : EmptySpot(Field.Front, Field.Back);
+        crop.Appear(this, item.id, texture, spot, fresh);
         if (fresh)
         {
-            // 방금 보낸 사람이 찾기 쉽게 앞쪽 빈자리에 내고 표시한다.
-            crop.SetGround(EmptySpot());
-            crop.Highlight();
-        }
-        else
-        {
-            crop.SetGround(new Vector2(Random.Range(-8f, 8f), Random.Range(Crop.Front, Crop.Back)));
+            farmCamera.Watch(crop.transform);
         }
         crops.Add(item.id, crop);
     }
 
-    // 앞쪽에서 아무 자리나 몇 군데 골라, 다른 작물과 가장 먼 곳.
-    Vector2 EmptySpot()
+    // 아무 자리나 몇 군데 골라, 화면에서 다른 작물과 가장 멀리 떨어져 보이는 곳.
+    public Vector3 EmptySpot(float front, float back)
     {
-        Vector2 best = Vector2.zero;
+        Vector3 best = Vector3.zero;
         float bestDistance = -1f;
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < 24; i++)
         {
-            var spot = new Vector2(Random.Range(-8f, 8f), Random.Range(Crop.Front, Crop.Front + 1.5f));
+            float z = Random.Range(front, back);
+            float edge = Field.EdgeAt(z) - 0.7f;
+            Vector3 spot = new Vector3(Random.Range(-edge, edge), 0f, z);
             float nearest = float.MaxValue;
             foreach (var crop in crops.Values)
             {
-                nearest = Mathf.Min(nearest, Vector2.Distance(spot, crop.transform.position));
+                nearest = Mathf.Min(nearest, Vector2.Distance(Seen(spot), Seen(crop.transform.position)));
             }
             if (nearest > bestDistance)
             {
@@ -153,6 +160,13 @@ public class FarmServer : MonoBehaviour
             }
         }
         return best;
+    }
+
+    // 카메라에서 본 자리. 멀수록 촘촘해 보인다.
+    Vector2 Seen(Vector3 position)
+    {
+        Vector3 from = position - farmCamera.transform.position;
+        return new Vector2(from.x, from.y) / from.z;
     }
 
     // 운영자 상태 표시(F1)에 쓰는 글
@@ -166,20 +180,6 @@ public class FarmServer : MonoBehaviour
             + $"작물  {crops.Count}개\n"
             + $"삭제 키  {(adminKey == "" ? "없음 (admin-key.txt)" : "있음")}\n"
             + $"화면  {1f / Time.smoothDeltaTime:0} fps";
-    }
-
-    // 누른 곳의 작물. 겹쳤으면 앞(아래쪽)에 있는 것. 퇴장 중인 작물은 목록에 없다.
-    public Crop CropAt(Vector2 point)
-    {
-        Crop front = null;
-        foreach (var crop in crops.Values)
-        {
-            if (crop.Contains(point) && (front == null || crop.transform.position.y < front.transform.position.y))
-            {
-                front = crop;
-            }
-        }
-        return front;
     }
 
     // 부적절한 그림은 보통 방금 올라온 것이다.

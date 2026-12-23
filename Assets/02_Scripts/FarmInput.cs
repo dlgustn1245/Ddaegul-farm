@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Rendering;
 
 // 관람객이 화면을 누르면 빛이 퍼지고 음이 울린다. 작물은 굴러가고, 빈 땅에는 꽃이 핀다.
 // 운영자 키:
@@ -68,10 +67,16 @@ public class FarmInput : MonoBehaviour
         Cursor.visible = showStatus || Application.isEditor;
     }
 
-    void Press(Vector2 screenPoint, bool deleting)
+    public void Press(Vector2 screenPoint, bool deleting)
     {
-        Vector2 point = mainCamera.ScreenToWorldPoint(screenPoint);
-        Crop crop = server.CropAt(point);
+        // 에디터의 다른 창이나 옆 모니터를 눌러도 마우스 입력은 들어온다.
+        if (!mainCamera.pixelRect.Contains(screenPoint))
+        {
+            return;
+        }
+        Ray ray = mainCamera.ScreenPointToRay(screenPoint);
+        bool touched = Physics.Raycast(ray, out RaycastHit hit, 100f); // 작물이나 밭
+        Crop crop = touched ? CropAt(hit.point) : null;
         if (deleting)
         {
             if (crop != null)
@@ -81,23 +86,35 @@ public class FarmInput : MonoBehaviour
             return;
         }
 
-        Destroy(Instantiate(rippleEffect, point, Quaternion.identity), 3f);
-        int note = Mathf.Clamp(Mathf.FloorToInt(Mathf.InverseLerp(Crop.Left, Crop.Right, point.x) * chimes.Length), 0, chimes.Length - 1);
-        sound.panStereo = point.x / Crop.Right * 0.7f;
-        sound.PlayOneShot(chimes[note], chimeVolume);
+        // 어디를 눌러도 같은 크기로 맨 앞에 보이게 카메라에서 같은 거리에 띄운다.
+        Destroy(Instantiate(rippleEffect, ray.GetPoint(6f), mainCamera.transform.rotation), 3f);
+        float x = mainCamera.ScreenToViewportPoint(screenPoint).x;
+        sound.panStereo = (x - 0.5f) * 1.4f;
+        sound.PlayOneShot(chimes[Mathf.Clamp((int)(x * chimes.Length), 0, chimes.Length - 1)], chimeVolume);
 
         if (crop != null)
         {
-            crop.Push(point);
+            crop.Push(hit.point);
         }
-        else if (point.y < Crop.Back && point.y > Crop.Front - 0.8f)
+        else if (touched && hit.point.z < Field.Back + 0.8f)
         {
-            // 꽃도 작물처럼 앞쪽일수록 크고 앞에 그린다.
-            GameObject bloom = Instantiate(bloomEffect, point, Quaternion.identity);
-            bloom.transform.localScale = Vector3.one * Crop.SizeAt(point.y);
-            bloom.GetComponent<SortingGroup>().sortingOrder = Mathf.RoundToInt(-point.y * 100f);
-            Destroy(bloom, 8f);
+            Destroy(Instantiate(bloomEffect, hit.point, Quaternion.identity), 8f);
         }
+    }
+
+    // 손가락은 마우스보다 부정확해서, 작물 바로 옆을 눌러도 그 작물로 본다.
+    static Crop CropAt(Vector3 point)
+    {
+        Crop nearest = null;
+        foreach (var near in Physics.OverlapSphere(point, 0.15f))
+        {
+            Crop crop = near.GetComponentInParent<Crop>();
+            if (crop != null && (nearest == null || Vector3.Distance(crop.transform.position, point) < Vector3.Distance(nearest.transform.position, point)))
+            {
+                nearest = crop;
+            }
+        }
+        return nearest;
     }
 
     void OnGUI()

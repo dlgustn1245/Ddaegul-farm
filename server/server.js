@@ -21,12 +21,12 @@ const ON_SCREEN = 30;
 const PER_MINUTE = 30;
 const MAX_BYTES = 300 * 1024;
 // public/index.html 의 VIEW × SCALE 과 같아야 한다.
-const SIZE = { potato: [725, 600], sweetpotato: [1160, 490] };
+const SIZE = { potato: [725, 600], sweetpotato: [1160, 490], carrot: [600, 850] };
 
 await mkdir(OLD, { recursive: true });
 const items = (await readdir(DATA))
-  .map((name) => /^(\d+)-(potato|sweetpotato)\.png$/.exec(name))
-  .filter(Boolean)
+  .map((name) => /^(\d+)-(\w+)\.png$/.exec(name))
+  .filter((match) => match && Object.hasOwn(SIZE, match[2]))
   .map(([, id, crop]) => ({ id: Number(id), crop }))
   .sort((a, b) => a.id - b.id);
 let lastId = items.at(-1)?.id ?? 0;

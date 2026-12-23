@@ -1,55 +1,88 @@
 using UnityEngine;
 
 // 낮 → 노을 → 밤 → 새벽을 천천히 되풀이한다.
-// 배경과 밭에 시간대 색을 곱하고, 밤에는 별이 뜨고 떠다니는 빛이 반딧불이가 된다. 작물은 이 값을 보고 빛난다.
+// 해와 하늘, 주변 빛의 색을 바꾸고, 밤에는 별과 달이 뜨고 헛간에 불이 켜진다. 작물은 Night()를 보고 빛난다.
 public class DayCycle : MonoBehaviour
 {
     public float cycleSeconds = 240f;
     [Range(0f, 1f)] public float time = 0.1f; // 지금 시각. 인스펙터에서 옮겨 바로 볼 수 있다
-    public Gradient skyColors;    // 화면 위쪽(하늘)에 곱하는 색
-    public Gradient groundColors; // 화면 아래쪽(밭)에 곱하는 색
     public AnimationCurve nightCurve; // 0 낮, 1 밤
 
-    public SpriteRenderer tint;
+    [Header("해와 달 (빛 하나를 같이 쓴다. 세기가 0일 때 자리를 바꾼다)")]
+    public Light sun;
+    public Gradient sunColor;
+    public AnimationCurve sunIntensity;
+    public AnimationCurve sunHeight;
+    public AnimationCurve sunTurn;
+
+    [Header("하늘")]
+    public Gradient skyTop;
+    public Gradient skyMiddle;
+    public Gradient skyHorizon;
+
+    [Header("주변 빛")]
+    public Gradient ambientSky;
+    public Gradient ambientSide;
+    public Gradient ambientGround;
+
+    [Header("밤")]
+    public Light lamp;
+    public float lampIntensity = 5f;
+    public Renderer lampWindow;
     public ParticleSystem motes;
     public Color moteDay = new(1f, 0.95f, 0.8f, 0.35f);
     public Color moteNight = new(0.85f, 1f, 0.45f, 1f);
-    public ParticleSystem stars;
-    public float starRate = 4f;
+
+    [Header("소리")]
     public AudioSource dayAmbience;
     public AudioSource nightAmbience;
     public float ambienceVolume = 0.5f;
 
-    Texture2D gradient;
+    Material sky;
+    MaterialPropertyBlock window;
 
     void Awake()
     {
-        // 위아래 두 칸짜리 그림을 화면 크기로 늘리면 두 색 사이가 부드럽게 이어진다.
-        gradient = new Texture2D(1, 2, TextureFormat.RGBA32, false);
-        gradient.wrapMode = TextureWrapMode.Clamp;
-        gradient.filterMode = FilterMode.Bilinear;
-        tint.sprite = Sprite.Create(gradient, new Rect(0f, 0f, 1f, 2f), new Vector2(0.5f, 0.5f), 1f);
+        sky = new Material(RenderSettings.skybox); // 원본 재질 파일이 바뀌지 않게 복사해서 쓴다
+        RenderSettings.skybox = sky;
     }
 
     void OnDestroy()
     {
-        Destroy(tint.sprite);
-        Destroy(gradient);
+        Destroy(sky);
     }
 
     void Update()
     {
         time = Mathf.Repeat(time + Time.deltaTime / cycleSeconds, 1f);
+        Apply();
+    }
+
+    public void Apply()
+    {
         float night = Night();
+        sun.transform.rotation = Quaternion.Euler(sunHeight.Evaluate(time), sunTurn.Evaluate(time), 0f);
+        sun.color = sunColor.Evaluate(time);
+        sun.intensity = sunIntensity.Evaluate(time);
 
-        gradient.SetPixel(0, 0, groundColors.Evaluate(time));
-        gradient.SetPixel(0, 1, skyColors.Evaluate(time));
-        gradient.Apply();
+        Color horizon = skyHorizon.Evaluate(time);
+        RenderSettings.skybox.SetColor("_Top", skyTop.Evaluate(time));
+        RenderSettings.skybox.SetColor("_Middle", skyMiddle.Evaluate(time));
+        RenderSettings.skybox.SetColor("_Horizon", horizon);
+        RenderSettings.skybox.SetFloat("_Night", night);
+        RenderSettings.fogColor = horizon; // 먼 언덕이 하늘에 스며든다
+        RenderSettings.ambientSkyColor = ambientSky.Evaluate(time);
+        RenderSettings.ambientEquatorColor = ambientSide.Evaluate(time);
+        RenderSettings.ambientGroundColor = ambientGround.Evaluate(time);
+        RenderSettings.reflectionIntensity = Mathf.Lerp(1f, 0.1f, night);
 
+        lamp.enabled = night > 0.01f;
+        lamp.intensity = lampIntensity * night;
+        window ??= new MaterialPropertyBlock();
+        window.SetColor("_EmissionColor", new Color(1f, 0.7f, 0.3f) * (night * 3f));
+        lampWindow.SetPropertyBlock(window);
         var main = motes.main;
         main.startColor = Color.Lerp(moteDay, moteNight, night);
-        var emission = stars.emission;
-        emission.rateOverTimeMultiplier = starRate * night;
 
         dayAmbience.volume = ambienceVolume * (1f - night);
         nightAmbience.volume = ambienceVolume * night;

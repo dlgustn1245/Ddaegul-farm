@@ -4,25 +4,15 @@ using UnityEngine;
 public class Cloud : MonoBehaviour
 {
     public float speed = 0.2f;
-
-    SpriteRenderer spriteRenderer;
-
-    void Awake()
-    {
-        spriteRenderer = GetComponent<SpriteRenderer>();
-    }
+    public float edge = 23f; // 구름이 있는 거리에서 화면 밖이 되는 x
 
     void Update()
     {
-        Camera view = Camera.main;
-        float edge = view.orthographicSize * view.aspect; // 화면 비율이 바뀌어도 가장자리를 맞춘다
-        float half = spriteRenderer.bounds.extents.x;
-
         Vector3 position = transform.position;
         position.x += speed * Time.deltaTime;
-        if (position.x - half > edge)
+        if (position.x > edge)
         {
-            position.x = -edge - half;
+            position.x = -edge;
         }
         transform.position = position;
     }

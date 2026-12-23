@@ -1,21 +1,16 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.Rendering;
 
-// 작물 하나의 움직임. 루트는 땅에 닿는 지점이고, 기울기·회전·찌그러짐은 Body에만 준다.
+// 작물 하나의 움직임. 걸을 때는 코드로 움직이고, 굴러갈 때는 물리에 맡긴다.
+// 루트는 몸의 한가운데이고, 작물의 크기는 프리팹 루트의 Scale로 정한다. 찌그러짐은 Model에만 주고, Effects는 작물이 굴러도 돌지 않게 매 프레임 세워 준다.
 public class Crop : MonoBehaviour
 {
-    // 작물이 다닐 수 있는 땅. x는 화면 좌우 벽, y는 밭의 뒤(위)와 앞(아래)
-    public const float Left = -9.44f;
-    public const float Right = 9.44f;
-    public const float Back = -1.2f;
-    public const float Front = -4.5f;
-
-    public Transform body;
-    public Transform shadow;
+    public Transform model;
+    public Transform effects;
     public GameObject dirtMoundPrefab;
 
     [Header("빛")]
+    public Light glow;
     public SpriteRenderer halo;
     public SpriteRenderer beam;
     public SpriteRenderer badge;
@@ -33,62 +28,83 @@ public class Crop : MonoBehaviour
     public AudioClip arriveClip;
 
     [Header("움직임")]
-    public float walkSpeed = 0.5f;
-    public float rollSpeed = 7f;
-    public float friction = 1.5f;
+    public float walkSpeed = 0.35f;
+    public float rollSpeed = 5.5f;
     public float bounce = 0.7f;
     public float highlightSeconds = 12f;
     public long id;
-    public DayCycle dayCycle; // FarmServer가 만들 때 넣어 준다
 
-    enum State { Rising, Walking, Idle, Rolling, Leaving }
+    enum State { Rising, Walking, Resting, Rolling, Leaving }
 
     State state;
-    SpriteRenderer bodyRenderer;
-    SpriteRenderer shadowRenderer;
-    SortingGroup sortingGroup;
-    SpriteMask groundMask;
-    Sprite maskSprite;
+    FarmServer farm;
+    Rigidbody body;
+    Material[] materials;
+    Texture2D drawing;
     GameObject mound;
-    Sprite drawing;
-    Vector2 velocity;
-    Vector3 shadowScale;
+    float size;
+    Vector3 half; // 가운데에서 옆, 위, 앞까지의 길이
+    Vector3 target;
+    Vector3 lastVelocity;
     Vector3 badgeScale;
-    Color shadowColor;
-    float bodyY;
-    float direction;
+    float yaw;
+    float yawSpeed;
     float speed;
     float walkTime;
     float nextAction;
+    float rollTime;
     float highlightLeft;
 
-    void Awake()
+    // 서버에서 받은 작물을 땅에서 솟아오르게 한다. 만든 직후에 한 번 부른다.
+    public void Appear(FarmServer owner, long newId, Texture2D texture, Vector3 spot, bool fresh)
     {
-        bodyRenderer = body.GetComponent<SpriteRenderer>();
-        shadowRenderer = shadow.GetComponent<SpriteRenderer>();
-        sortingGroup = GetComponent<SortingGroup>();
-        bodyY = body.localPosition.y;
-        shadowScale = shadow.localScale;
-        shadowColor = shadowRenderer.color;
+        farm = owner;
+        id = newId;
+        drawing = texture;
+        body = GetComponent<Rigidbody>();
+        body.isKinematic = true;
+        body.maxAngularVelocity = 30f;
+        size = transform.localScale.x;
+        half = model.GetComponent<MeshFilter>().sharedMesh.bounds.extents * size;
         badgeScale = badge.transform.localScale;
-        direction = Random.value < 0.5f ? -1f : 1f;
+        badge.enabled = false;
         speed = walkSpeed * Random.Range(0.7f, 1.3f);
         walkTime = Random.value * 10f;
         nextAction = Random.Range(3f, 8f);
-        badge.enabled = false;
+
+        var renderers = model.GetComponentsInChildren<MeshRenderer>();
+        materials = new Material[renderers.Length];
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            materials[i] = renderers[i].material;
+            materials[i].SetTexture("_BaseMap", texture);
+            materials[i].SetTexture("_EmissionMap", texture);
+        }
+
         SetDust(false);
-        StartCoroutine(Rise()); // Awake에서 시작해야 땅 위에 한 프레임 보였다가 숨는 일이 없다
+        StartCoroutine(Rise(spot));
+        if (fresh)
+        {
+            highlightLeft = highlightSeconds;
+            badge.enabled = true;
+            sparkles.Play();
+            Play(arriveClip, 0.7f);
+        }
+        LateUpdate();
     }
 
     void OnDestroy()
     {
-        // FarmServer가 실행 중에 만든 그림이라 직접 지워야 메모리가 쌓이지 않는다.
-        if (drawing != null)
+        // 실행 중에 만든 것이라 직접 지워야 메모리가 쌓이지 않는다.
+        Destroy(drawing);
+        Destroy(mound);
+        if (materials != null)
         {
-            Destroy(drawing.texture);
-            Destroy(drawing);
+            foreach (var material in materials)
+            {
+                Destroy(material);
+            }
         }
-        Destroy(maskSprite);
     }
 
     void Update()
@@ -97,85 +113,111 @@ public class Crop : MonoBehaviour
         {
             Walk();
         }
-        else if (state == State.Rolling)
+    }
+
+    void FixedUpdate()
+    {
+        if (state != State.Rolling)
         {
-            Roll();
+            return;
         }
+        Vector3 position = body.position;
+        Vector3 velocity = body.linearVelocity;
+        if (Field.Bounce(ref position, ref velocity, Mathf.Max(half.x, half.y), bounce))
+        {
+            body.position = position;
+            body.linearVelocity = velocity;
+            body.angularVelocity = Spin(velocity);
+            Play(bumpClip, 0.7f);
+            StartCoroutine(Squash(0.25f, 0.35f));
+        }
+        lastVelocity = velocity;
+
+        rollTime += Time.fixedDeltaTime;
+        if ((rollTime > 0.8f && velocity.magnitude < 0.5f) || rollTime > 5f)
+        {
+            StopAllCoroutines();
+            StartCoroutine(StandUp());
+        }
+    }
+
+    void LateUpdate()
+    {
+        effects.SetPositionAndRotation(transform.position, Quaternion.identity);
         UpdateLight();
     }
 
-    public void SetDrawing(Sprite sprite)
+    // 굴러가다 부딪힌 작물도 함께 굴린다.
+    void OnCollisionEnter(Collision collision)
     {
-        drawing = sprite;
-        bodyRenderer.sprite = sprite;
-    }
-
-    // 아래쪽(앞)일수록 크고 앞에 그린다.
-    public void SetGround(Vector2 ground)
-    {
-        transform.position = ground;
-        transform.localScale = Vector3.one * SizeAt(ground.y);
-        sortingGroup.sortingOrder = Mathf.RoundToInt(-ground.y * 100f);
-    }
-
-    // 방금 도착한 작물. 빛기둥이 내려오고 몇 초 동안 말풍선과 후광으로 표시한다.
-    public void Highlight()
-    {
-        highlightLeft = highlightSeconds;
-        badge.enabled = true;
-        sparkles.Play();
-        Play(arriveClip, 0.7f);
+        if (state != State.Rolling || lastVelocity.magnitude < 0.8f)
+        {
+            return;
+        }
+        Crop other = collision.collider.GetComponentInParent<Crop>();
+        if (other != null)
+        {
+            Play(bumpClip, 0.5f);
+            if (other.state == State.Walking || other.state == State.Resting)
+            {
+                other.Roll(lastVelocity * 0.6f);
+            }
+        }
     }
 
     // 누른 지점의 반대쪽으로 굴러간다.
-    public void Push(Vector2 point)
+    public void Push(Vector3 point)
     {
         if (state == State.Rising || state == State.Leaving)
         {
             return;
         }
-        StopAllCoroutines();
-        Vector2 away = (Vector2)bodyRenderer.bounds.center - point;
-        away.y *= 0.5f; // 화면의 위아래는 밭의 앞뒤라서 덜 움직인다
-        if (away.sqrMagnitude < 0.0001f)
-        {
-            away = new Vector2(direction, 0f);
-        }
-        velocity = away.normalized * rollSpeed * transform.localScale.x;
-        SetBody(0f, 1f, body.localEulerAngles.z);
-        SetDust(true);
+        Vector3 away = transform.position - point;
+        away.x *= 2.5f; // 누른 곳은 늘 앞면이라, 옆으로 치우친 만큼을 키워야 좌우로도 잘 구른다
+        away.y = 0f;
         Play(rollClip, 0.8f);
+        Roll(away.normalized * rollSpeed);
+    }
+
+    void Roll(Vector3 velocity)
+    {
+        StopAllCoroutines();
+        SetModel(1f);
+        SetDust(true);
         state = State.Rolling;
+        rollTime = 0f;
+        lastVelocity = velocity;
+        body.isKinematic = false;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.linearVelocity = velocity + Vector3.up;
+        body.angularVelocity = Spin(velocity);
     }
 
     public void Leave()
     {
         StopAllCoroutines();
+        body.isKinematic = true;
+        body.interpolation = RigidbodyInterpolation.None;
         SetDust(false);
         StartCoroutine(Sink());
     }
 
-    // 그림 모양에 가깝게 타원으로 판정한다.
-    public bool Contains(Vector2 point)
-    {
-        Bounds bounds = bodyRenderer.bounds;
-        float x = (point.x - bounds.center.x) / bounds.extents.x;
-        float y = (point.y - bounds.center.y) / bounds.extents.y;
-        return x * x + y * y <= 1f;
-    }
-
-    // 좌우로 뒤뚱거리며 걷는다. 가끔 멈추거나 돌아서거나 깡충 뛴다.
+    // 밭의 한산한 곳을 골라 뒤뚱거리며 걸어간다. 가끔 멈추거나 깡충 뛴다.
     void Walk()
     {
+        Vector3 way = target - transform.position;
+        way.y = 0f;
+        Vector3 move = Vector3.ClampMagnitude(way.normalized + Avoid() * 2.5f, 1.6f);
         walkTime += Time.deltaTime;
         float step = Mathf.Sin(walkTime * 9f);
-        SetBody(Mathf.Abs(step) * 0.05f, 1f, step * 5f);
-        MoveX(direction * speed * transform.localScale.x * Time.deltaTime);
+        yaw = Mathf.SmoothDampAngle(yaw, FacingYaw() - move.x * 26f, ref yawSpeed, 0.4f);
+        Stand(transform.position + move * speed * Time.deltaTime, Mathf.Abs(step) * 0.06f * size, step * 5f);
 
         nextAction -= Time.deltaTime;
         if (nextAction <= 0f)
         {
             nextAction = Random.Range(4f, 9f);
+            target = farm.EmptySpot(Field.Front, Field.Back);
             float pick = Random.value;
             if (pick < 0.45f)
             {
@@ -185,153 +227,131 @@ public class Crop : MonoBehaviour
             {
                 StartCoroutine(Hop());
             }
-            else
+        }
+        else if (way.magnitude < 0.2f)
+        {
+            target = farm.EmptySpot(Field.Front, Field.Back);
+        }
+    }
+
+    // 걸을 때는 물리가 꺼져 있어, 가까운 작물에게서 직접 비켜 줘야 겹치지 않는다.
+    Vector3 Avoid()
+    {
+        Vector3 push = Vector3.zero;
+        foreach (Crop other in farm.Crops)
+        {
+            Vector3 away = transform.position - other.transform.position;
+            away.y = 0f;
+            float distance = new Vector2(away.x / (half.x + other.half.x), away.z / (half.z + other.half.z)).magnitude;
+            if (other != this && distance < 1.2f)
             {
-                direction = -direction;
+                push += away.normalized * (1.2f - distance);
             }
         }
+        return push;
     }
 
-    // 굴러가며 점점 느려진다. 벽과 밭 끝에서 찌그러지며 튕겨 나온다.
-    void Roll()
-    {
-        Vector2 position = (Vector2)transform.position + velocity * Time.deltaTime;
-        float half = bodyRenderer.bounds.extents.x;
-        bool hit = false;
-        if (position.x - half < Left)
-        {
-            position.x = Left + half;
-            velocity.x = Mathf.Abs(velocity.x) * bounce;
-            hit = true;
-        }
-        else if (position.x + half > Right)
-        {
-            position.x = Right - half;
-            velocity.x = -Mathf.Abs(velocity.x) * bounce;
-            hit = true;
-        }
-        if (position.y > Back)
-        {
-            position.y = Back;
-            velocity.y = -Mathf.Abs(velocity.y) * bounce;
-        }
-        else if (position.y < Front)
-        {
-            position.y = Front;
-            velocity.y = Mathf.Abs(velocity.y) * bounce;
-        }
-        SetGround(position);
-        if (hit)
-        {
-            Play(bumpClip, 0.7f);
-            StartCoroutine(Squash(0.25f, 0.35f));
-        }
-
-        // 옆으로 간 거리만큼 돈다
-        float radius = bodyRenderer.sprite.bounds.extents.y * transform.localScale.x;
-        body.Rotate(0f, 0f, -velocity.x * Time.deltaTime / radius * Mathf.Rad2Deg);
-        velocity *= Mathf.Exp(-friction * Time.deltaTime);
-        if (velocity.sqrMagnitude < 0.01f)
-        {
-            StopAllCoroutines();
-            StartCoroutine(Settle());
-        }
-    }
-
-    // 멈추면 똑바로 서서 굴러온 방향으로 다시 걷는다.
-    IEnumerator Settle()
-    {
-        state = State.Idle;
-        SetDust(false);
-        if (Mathf.Abs(velocity.x) > 0.001f)
-        {
-            direction = Mathf.Sign(velocity.x);
-        }
-        velocity = Vector2.zero;
-        float from = Mathf.DeltaAngle(0f, body.localEulerAngles.z);
-        yield return Animate(0.5f, t =>
-        {
-            SetBody(0f, 1f, Mathf.LerpUnclamped(from, 0f, EaseOutBack(t)));
-        });
-        state = State.Walking;
-    }
-
-    // 잠깐 멈춰 섰다가, 가끔은 반대로 돌아선다.
+    // 잠깐 멈춰 서서 숨을 쉰다.
     IEnumerator Rest()
     {
-        state = State.Idle;
-        float from = Mathf.DeltaAngle(0f, body.localEulerAngles.z);
-        yield return Animate(0.25f, t =>
+        state = State.Resting;
+        float seconds = Random.Range(1.5f, 3f);
+        yield return Animate(seconds, t =>
         {
-            SetBody(0f, 1f, Mathf.Lerp(from, 0f, t));
+            yaw = Mathf.SmoothDampAngle(yaw, FacingYaw(), ref yawSpeed, 0.3f);
+            SetModel(1f + 0.025f * Mathf.Sin(t * seconds * 4f));
+            Stand(transform.position, 0f, 0f);
         });
-        yield return new WaitForSeconds(Random.Range(1f, 2.5f));
-        if (Random.value < 0.4f)
-        {
-            direction = -direction;
-        }
+        SetModel(1f);
         state = State.Walking;
     }
 
     // 웅크렸다가 깡충 뛰고, 내려앉을 때 찌그러진다.
     IEnumerator Hop()
     {
-        state = State.Idle;
-        yield return Animate(0.12f, t =>
+        state = State.Resting;
+        yield return Animate(0.14f, t =>
         {
-            SetBody(0f, 1f - 0.15f * t, 0f);
+            SetModel(1f - 0.18f * t);
         });
         Play(hopClip, 0.35f);
-        float step = direction * 0.6f * transform.localScale.x;
+        Vector3 way = target - transform.position;
+        way.y = 0f;
+        Vector3 step = way.normalized * 0.9f * size;
         yield return Animate(0.42f, t =>
         {
-            float stretch = 1f + 0.12f * (1f - t);
-            SetBody(4f * 0.32f * t * (1f - t), stretch, -direction * 8f * Mathf.Sin(t * Mathf.PI));
-            MoveX(step * Time.deltaTime / 0.42f);
+            SetModel(1f + 0.12f * (1f - t));
+            Stand(transform.position + step * Time.deltaTime / 0.42f, 2f * size * t * (1f - t), -way.normalized.x * 9f * Mathf.Sin(t * Mathf.PI));
         });
-        yield return Squash(0.18f, 0.3f);
+        yield return Squash(0.2f, 0.35f);
+        state = State.Walking;
+    }
+
+    // 다 구르면 폴짝 일어나 앞을 본다.
+    IEnumerator StandUp()
+    {
+        state = State.Resting;
+        SetDust(false);
+        SetModel(1f);
+        body.isKinematic = true;
+        body.interpolation = RigidbodyInterpolation.None;
+        Vector3 spot = Field.Clamp(transform.position, half.x);
+        Vector3 from = transform.position;
+        Quaternion fromRotation = transform.rotation;
+        yaw = FacingYaw();
+        yawSpeed = 0f;
+        Play(hopClip, 0.35f);
+        yield return Animate(0.55f, t =>
+        {
+            float ease = Mathf.SmoothStep(0f, 1f, t);
+            Stand(spot, 0f, 0f);
+            Vector3 to = transform.position;
+            transform.SetPositionAndRotation(
+                Vector3.Lerp(from, to, ease) + Vector3.up * 3f * size * t * (1f - t),
+                Quaternion.Slerp(fromRotation, transform.rotation, ease));
+        });
+        yield return Squash(0.2f, 0.35f);
+        target = farm.EmptySpot(Field.Front, Field.Back);
         state = State.Walking;
     }
 
     // 세로로 눌렸다가 출렁이며 돌아온다.
     IEnumerator Squash(float amount, float seconds)
     {
-        float angle = body.localEulerAngles.z;
-        float lift = body.localPosition.y - bodyY;
         yield return Animate(seconds, t =>
         {
-            float k = amount * (1f - t) * Mathf.Cos(t * Mathf.PI * 3f);
-            SetBody(lift * (1f - t), 1f - k, state == State.Rolling ? body.localEulerAngles.z : angle);
+            SetModel(1f - amount * (1f - t) * Mathf.Cos(t * Mathf.PI * 3f));
         });
     }
 
-    // 흙더미가 솟고 흙이 튄 뒤, 작물이 땅 밑에서 올라온다.
-    IEnumerator Rise()
+    // 흙더미가 솟고 흙이 튄 뒤, 작물이 한 바퀴 돌며 땅 밑에서 올라온다.
+    IEnumerator Rise(Vector3 spot)
     {
         state = State.Rising;
-        float under = bodyY - bodyRenderer.sprite.bounds.size.y;
-        body.localPosition = new Vector3(0f, under, 0f);
-        shadow.localScale = Vector3.zero;
-        SetUnderground(true);
-        Transform pile = ShowMound();
+        transform.position = spot;
+        yaw = FacingYaw();
+        Stand(spot, 0f, 0f);
+        Vector3 top = transform.position;
+        Vector3 under = Vector3.down * (half.y * 2f + 0.2f);
+        transform.position = top + under;
+        Transform pile = ShowMound(top);
         Play(dirtClip, 0.6f);
-        yield return Animate(0.25f, t =>
+        yield return Animate(0.3f, t =>
         {
             pile.localScale = Vector3.one * EaseOutBack(t);
         });
         Play(popClip, 0.8f);
-        yield return Animate(0.6f, t =>
+        yield return Animate(0.7f, t =>
         {
-            body.localPosition = new Vector3(0f, Mathf.LerpUnclamped(under, bodyY, EaseOutBack(t)), 0f);
-            shadow.localScale = shadowScale * t;
+            transform.SetPositionAndRotation(top + under * (1f - EaseOutBack(t)), Quaternion.Euler(4f, yaw + 360f * (1f - t) * (1f - t), 0f));
         });
-        SetUnderground(false);
         yield return Squash(0.2f, 0.35f);
-        yield return Animate(0.3f, t =>
+        yield return Animate(0.4f, t =>
         {
             pile.localScale = Vector3.one * (1f - t);
         });
         Destroy(mound);
+        target = farm.EmptySpot(Field.Front, Field.Back);
         state = State.Walking;
     }
 
@@ -339,33 +359,36 @@ public class Crop : MonoBehaviour
     IEnumerator Sink()
     {
         state = State.Leaving;
-        float fromY = body.localPosition.y;
-        float fromAngle = Mathf.DeltaAngle(0f, body.localEulerAngles.z);
-        float under = bodyY - bodyRenderer.sprite.bounds.size.y;
-        Vector3 fromShadow = shadow.localScale;
-        body.localScale = Vector3.one;
-        Transform pile = ShowMound();
+        foreach (var part in GetComponents<Collider>())
+        {
+            part.enabled = false;
+        }
+        SetModel(1f);
+        Vector3 from = transform.position;
+        Quaternion fromRotation = transform.rotation;
+        Stand(from, 0f, 0f);
+        Vector3 top = transform.position;
+        Quaternion upright = transform.rotation;
+        Transform pile = ShowMound(top);
         Play(dirtClip, 0.6f);
-        yield return Animate(0.25f, t =>
+        yield return Animate(0.3f, t =>
         {
             pile.localScale = Vector3.one * EaseOutBack(t);
-            body.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(fromAngle, 0f, t));
+            transform.SetPositionAndRotation(Vector3.Lerp(from, top, t), Quaternion.Slerp(fromRotation, upright, t));
         });
-        SetUnderground(true);
         Play(sinkClip, 0.7f);
-        yield return Animate(0.5f, t =>
+        yield return Animate(0.6f, t =>
         {
-            body.localPosition = new Vector3(0f, Mathf.Lerp(fromY, under, t * t), 0f);
-            shadow.localScale = fromShadow * (1f - t);
+            transform.SetPositionAndRotation(top + Vector3.down * (half.y * 2f + 0.2f) * t * t, Quaternion.Euler(4f, yaw - 360f * t * t, 0f));
         });
-        yield return Animate(0.3f, t =>
+        yield return Animate(0.4f, t =>
         {
             pile.localScale = Vector3.one * (1f - t);
         });
         Destroy(gameObject);
     }
 
-    // 후광은 밤이 될수록, 그리고 방금 도착했을 때 밝아진다.
+    // 밤이 되면 그림이 스스로 빛나며 주변 흙을 비춘다. 방금 도착한 작물은 낮에도 빛난다.
     void UpdateLight()
     {
         float fresh = 0f;
@@ -374,47 +397,56 @@ public class Crop : MonoBehaviour
             highlightLeft -= Time.deltaTime;
             fresh = Mathf.Clamp01(highlightLeft / 1.5f); // 끝날 때 천천히 사라진다
             float since = highlightSeconds - highlightLeft;
-            beam.color = new Color(1f, 0.95f, 0.75f, Mathf.Clamp01(since / 0.3f) * Mathf.Clamp01((2f - since) / 1.2f));
+            float shown = Mathf.Max(0f, since - 0.6f); // 땅 위로 올라올 때쯤 말풍선을 띄운다
+            beam.color = new Color(1f, 0.95f, 0.75f, Mathf.Clamp01(since / 0.3f) * Mathf.Clamp01((3f - since) / 1.5f));
             Transform t = badge.transform;
-            t.localPosition = new Vector3(0f, bodyY * 2f + 0.15f + Mathf.Abs(Mathf.Sin(since * 3.5f)) * 0.12f, 0f);
-            t.localScale = badgeScale * Mathf.Min(1f, EaseOutBack(Mathf.Clamp01(since / 0.4f))) * Mathf.Min(1f, highlightLeft / 0.3f);
+            t.localPosition = new Vector3(0f, half.y / size + 0.45f + Mathf.Abs(Mathf.Sin(since * 3.5f)) * 0.12f, 0f);
+            t.localScale = badgeScale * Mathf.Min(1f, EaseOutBack(Mathf.Clamp01(shown / 0.4f))) * Mathf.Min(1f, highlightLeft / 0.3f);
             if (highlightLeft <= 0f)
             {
                 badge.enabled = false;
             }
         }
-        float night = dayCycle != null ? dayCycle.Night() : 0f;
+        float under = state == State.Rising || state == State.Leaving ? 0.3f : 1f; // 땅속에 있을 때는 어둡게
+        float night = farm.dayCycle.Night() * under;
         float pulse = fresh * (0.45f + 0.2f * Mathf.Sin(Time.time * 4f));
-        float glow = Mathf.Max(night * 0.55f, pulse);
-        halo.color = new Color(1f, 0.88f, 0.6f, glow);
-        shadowRenderer.color = new Color(shadowColor.r, shadowColor.g, shadowColor.b, shadowColor.a * (1f - 0.6f * night));
+        float crowd = 1f + farm.Crops.Count * 0.1f; // 불빛은 겹칠수록 더해지므로, 작물이 많으면 하나하나를 약하게 한다
+        foreach (var material in materials)
+        {
+            material.SetColor("_EmissionColor", material.GetColor("_BaseColor") * Mathf.Max(night * 0.32f, pulse * 0.2f, 0.01f));
+        }
+        glow.intensity = Mathf.Max(night * 1.8f / crowd, pulse * 1.2f);
+        glow.enabled = glow.intensity > 0.01f;
+        halo.color = new Color(1f, 0.88f, 0.6f, Mathf.Max(night * 0.12f / crowd, pulse * 0.4f));
     }
 
-    // 바닥에 닿은 채로 찌그러지도록 높이를 함께 맞춘다.
-    void SetBody(float lift, float squashY, float angle)
+    // 땅 위에 세운다. lift는 땅에서 뜬 높이, lean은 좌우로 기운 각도.
+    void Stand(Vector3 spot, float lift, float lean)
     {
-        body.localScale = new Vector3(2f - squashY, squashY, 1f);
-        body.localPosition = new Vector3(0f, bodyY * squashY + lift, 0f);
-        body.localRotation = Quaternion.Euler(0f, 0f, angle);
+        spot = Field.Clamp(spot, half.x);
+        spot.y = farm.field.HeightAt(spot) + half.y - 0.05f * size + lift;
+        transform.SetPositionAndRotation(spot, Quaternion.Euler(4f, yaw, lean));
     }
 
-    // 걷거나 뛸 때 옆으로 움직이고 벽에서 돌아선다.
-    void MoveX(float dx)
+    // 관람객이 자기 그림을 볼 수 있도록 카메라 쪽을 보는 각도.
+    float FacingYaw()
     {
-        Vector3 position = transform.position;
-        position.x += dx;
-        float half = bodyRenderer.bounds.extents.x;
-        if (position.x - half < Left)
-        {
-            position.x = Left + half;
-            direction = 1f;
-        }
-        else if (position.x + half > Right)
-        {
-            position.x = Right - half;
-            direction = -1f;
-        }
-        transform.position = position;
+        Vector3 away = transform.position - farm.farmCamera.transform.position;
+        return Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg;
+    }
+
+    // 미끄러지지 않고 굴러갈 때의 회전 속도.
+    Vector3 Spin(Vector3 velocity)
+    {
+        return Vector3.Cross(Vector3.up, velocity) / half.y;
+    }
+
+    // 부피를 지키며 세로로 늘이거나 누른다. 서 있을 때는 바닥에 닿은 채로 눌린다.
+    void SetModel(float tall)
+    {
+        float wide = 1f / Mathf.Sqrt(tall);
+        model.localScale = new Vector3(wide, tall, wide);
+        model.localPosition = new Vector3(0f, state == State.Rolling ? 0f : half.y / size * (tall - 1f), 0f);
     }
 
     void SetDust(bool on)
@@ -427,44 +459,20 @@ public class Crop : MonoBehaviour
     {
         if (clip != null)
         {
-            sound.panStereo = transform.position.x / Right * 0.7f; // 작물이 있는 쪽 스피커에서 더 크게
+            sound.panStereo = transform.position.x / 8f * 0.7f; // 작물이 있는 쪽 스피커에서 더 크게
             sound.PlayOneShot(clip, volume);
         }
     }
 
-    // 흙더미는 작물의 자식이라 작물과 같이 움직이고 커진다. 흙 튀는 파티클은 생길 때 한 번 터진다.
-    Transform ShowMound()
+    // 흙 튀는 파티클은 생길 때 한 번 터진다.
+    Transform ShowMound(Vector3 center)
     {
-        if (mound != null)
-        {
-            Destroy(mound);
-        }
-        mound = Instantiate(dirtMoundPrefab, transform);
-        mound.GetComponent<SortingGroup>().sortingOrder = 2; // 작물(Body 1)보다 앞
+        Destroy(mound);
+        mound = Instantiate(dirtMoundPrefab, center + Vector3.down * half.y, Quaternion.identity);
+        mound.transform.localScale = Vector3.one * size;
         Transform pile = mound.transform.Find("Mound");
         pile.localScale = Vector3.zero;
         return pile;
-    }
-
-    // 땅 밑으로 내려간 부분을 가린다. 마스크의 아래 끝이 땅이다.
-    void SetUnderground(bool on)
-    {
-        if (groundMask == null)
-        {
-            maskSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0f), 4f);
-            groundMask = new GameObject("GroundMask").AddComponent<SpriteMask>();
-            groundMask.sprite = maskSprite;
-            groundMask.transform.SetParent(transform, false);
-            groundMask.transform.localScale = new Vector3(4f, 4f, 1f); // 가장 큰 작물(고구마 2.3)보다 넉넉히
-        }
-        groundMask.enabled = on;
-        bodyRenderer.maskInteraction = on ? SpriteMaskInteraction.VisibleInsideMask : SpriteMaskInteraction.None;
-    }
-
-    // 아래쪽(앞)일수록 크게. 터치로 피는 꽃도 같은 크기 규칙을 쓴다.
-    public static float SizeAt(float y)
-    {
-        return 0.27f - 0.175f * y;
     }
 
     static IEnumerator Animate(float seconds, System.Action<float> step)
